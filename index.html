@@ -63,13 +63,13 @@
       <section aria-live="polite">
         <h2 id="phase"></h2>
         <p id="hint"></p>
-        <div class="row"><span class="player"><i class="stone black"></i>黑方棋子</span><strong id="blackCount"></strong></div>
-        <div class="row"><span class="player"><i class="stone white"></i>白方棋子</span><strong id="whiteCount"></strong></div>
+        <div class="row"><span class="player"><i class="stone black"></i>你 · 黑棋</span><strong id="blackCount"></strong></div>
+        <div class="row"><span class="player"><i class="stone white"></i>电脑 · 白棋</span><strong id="whiteCount"></strong></div>
       </section>
       <section class="rules">
         <h2>玩法</h2>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p>黑白轮流落子。同色棋子横、竖或斜着连续排成一条直线，恰好五颗才会变成蛇。</p>
+        <p>你执黑先手，电脑自动下白棋。同色棋子横、竖或斜着连续排成一条直线，恰好五颗才会变成蛇。</p>
         <p>一手连成两条交叉的五子线，就会同时生成两条蛇。</p>
         <p>每落一子，所有蛇都朝最近能到达的对手棋子走一格，只能走上、下、左、右。吃到一子，蛇身长一格。</p>
         <p>蛇会绕开己方棋子和所有蛇身。吃掉对手最后一颗普通棋子时，立即获胜，游戏结束。</p>
@@ -132,6 +132,7 @@ const names = ['', '黑方', '白方']
 const phase = document.querySelector('#phase')
 const hint = document.querySelector('#hint')
 let stones, snakes, cursor, turn, ended, last
+let computerTimer
 
 function offset(cell, dx, dy) {
   const x = cell % size + dx
@@ -198,7 +199,7 @@ function draw() {
     }
   }
   if (stones[last] > 0) circle(ctx, ...point(last), 7, '#ed6942')
-  if (!ended && stones[cursor] === 0) {
+  if (!ended && turn === 1 && stones[cursor] === 0) {
     ctx.globalAlpha = 0.5
     drawStone(cursor, turn)
     ctx.globalAlpha = 1
@@ -206,13 +207,14 @@ function draw() {
 }
 
 function reset() {
+  clearTimeout(computerTimer)
   stones = Array(cells.length).fill(0)
   snakes = []
   cursor = last = -1
   turn = 1
   ended = false
   phase.className = ''
-  phase.textContent = '黑方落子'
+  phase.textContent = '轮到你下黑棋'
   hint.textContent = '点击棋盘上的交叉点开始'
   document.querySelector('#blackCount').textContent = 0
   document.querySelector('#whiteCount').textContent = 0
@@ -296,12 +298,41 @@ function play(cell) {
     phase.textContent = '平局'
     hint.textContent = !black && !white ? '双方都没有普通棋子了' : '棋盘已满'
   } else {
-    phase.textContent = names[turn] + '落子'
+    phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
     const action = eaten ? '本步吃掉 ' + eaten + ' 子' : '场上有 ' + snakes.length + ' 条蛇'
     const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '五子成蛇！' : ''
     hint.textContent = snakes.length ? message + action : '连成五子，唤醒你的蛇'
   }
   draw()
+}
+
+function computerMove() {
+  let bestCell = -1
+  let bestScore = -Infinity
+  for (const cell of cells) {
+    if (stones[cell] !== 0) continue
+    let score = 0
+    for (const [dx, dy] of directions) {
+      for (const color of [2, 1]) {
+        const length = line(cell, color, dx, dy).length
+        if (length === 5) score += color === 2 ? 100000 : 10000
+        else if (length < 5) score += (color === 2 ? 3 : 2) * 5 ** (length - 1)
+      }
+    }
+    const distance = Math.abs(cell % size - 7) + Math.abs(Math.floor(cell / size) - 7)
+    score -= distance / 20
+    if (score > bestScore) {
+      bestCell = cell
+      bestScore = score
+    }
+  }
+  play(bestCell)
+}
+
+function playerMove(cell) {
+  if (turn !== 1 || ended || stones[cell] !== 0) return
+  play(cell)
+  if (!ended) computerTimer = setTimeout(computerMove, 450)
 }
 
 function pointerCell(event) {
@@ -321,7 +352,7 @@ board.onpointerleave = () => {
   cursor = -1
   draw()
 }
-board.onclick = event => play(pointerCell(event))
+board.onclick = event => playerMove(pointerCell(event))
 board.onkeydown = event => {
   const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
   if (event.key in arrows) {
@@ -332,7 +363,7 @@ board.onkeydown = event => {
     draw()
   } else if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
-    play(cursor)
+    playerMove(cursor)
   }
 }
 document.querySelector('#restart').onclick = reset
