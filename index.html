@@ -75,7 +75,7 @@
         <p>一手同时完成两条交叉的四连，就能生成两条蛇。</p>
         <p>同色四子紧挨着摆成 2×2 正方形会变成炸弹。若同时连成直线，优先成弹。</p>
         <p>炸弹上的数字是剩余回合。双方各下一手算一回合，成弹后再落 6 子，蛇移动后引爆，清除红框内 4×4 范围的双方棋子。</p>
-        <p>蛇头始终保留。从第一节被炸中的蛇身起，直到蛇尾都会消失。</p>
+        <p>从第一节被炸中的蛇身起，直到蛇尾都会消失。蛇至少要剩下两格（蛇头和一节蛇身）才能存活，只剩蛇头就会死亡。</p>
         <p>每落一子，所有蛇都朝最近能到达的对手棋子走一格，只能走上、下、左、右。吃到一子，蛇身长一格。</p>
         <p>蛇会绕开炸弹、己方棋子和所有蛇身。最后一颗普通棋子被吃掉或炸掉的一方落败，双方同时失去最后一子则平局。</p>
       </section>
@@ -186,11 +186,7 @@ function drawSnake(context, points, owner, radius) {
   context.strokeStyle = fill
   context.lineWidth = radius * 1.72
   context.stroke()
-  if (!neck) {
-    circle(context, ...head, radius * .95, outline)
-    circle(context, ...head, radius * .86, fill)
-  }
-  const angle = neck ? Math.atan2(head[1] - neck[1], head[0] - neck[0]) : 0
+  const angle = Math.atan2(head[1] - neck[1], head[0] - neck[0])
   eyes(context, ...head, radius / 18, angle)
   context.restore()
 }
@@ -324,10 +320,12 @@ function explode(bomb, counts) {
   for (const snake of snakes) {
     const hit = snake.body.findIndex((cell, i) => i > 0 && area.has(cell))
     if (hit < 0) continue
-    for (const part of snake.body.splice(hit)) {
+    const survivingLength = hit === 1 ? 0 : hit
+    for (const part of snake.body.splice(survivingLength)) {
       if (!snakes.some(other => other.body.includes(part))) stones[part] = 0
     }
   }
+  snakes = snakes.filter(snake => snake.body.length >= 2)
   blastCorner = bomb.corner
   clearTimeout(blastTimer)
   blastTimer = setTimeout(() => {
