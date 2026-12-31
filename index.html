@@ -21,7 +21,21 @@
   }
   button:hover { background: #f3faf7 }
   .game { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px }
-  .playfield { position: relative; align-self: start; width: 100% }
+  .playfield { align-self: start; width: 100% }
+  .surface { position: relative }
+  .last-moves { display: flex; justify-content: space-evenly; gap: 8px; margin-top: 18px; font-size: 14px }
+  .last-moves span { display: inline-flex; align-items: center; gap: 7px }
+  .mine { color: #0759be; border-radius: 22% }
+  .theirs { color: #cf1747; border-radius: 50% }
+  .mark, .last-moves i {
+    border: 3px solid currentColor; box-shadow: 0 0 0 1.5px white, inset 0 0 0 1px white;
+  }
+  .last-moves i { width: 15px; height: 15px }
+  .mark {
+    position: absolute; pointer-events: none; width: 6.25%; aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+  }
+  @media (max-width: 480px) { .mark { border-width: 2px } }
   #result {
     position: absolute; inset: 0; background: #0e242cb3; border-radius: 22px;
     text-align: center; color: white; padding: 12px;
@@ -50,7 +64,12 @@
   summary { cursor: pointer; font-weight: bold }
   .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 14px; font-size: 14px }
   .zones span { text-align: center; border-radius: 7px; padding: 5px 0 }
-  .hand { margin: 8px 0; font-size: 15px; font-weight: bold; color: #864318 }
+  .hand { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-weight: bold }
+  .hand[hidden] { display: none }
+  .hand.special { background: #fff0c8; padding: 10px; border-radius: 12px; color: #693a11 }
+  #pieceIcon { width: 28px; flex: none }
+  .special #pieceIcon { width: 46px }
+  #effect { font-size: 14px; font-weight: normal; color: #704824 }
   .token {
     display: inline-grid; place-items: center; width: 25px; height: 25px; margin-right: 6px;
     border-radius: 50%; border: 1px solid #a46b1e; background: #ffda5a; color: #282c31;
@@ -77,18 +96,29 @@
   </header>
   <div class="game">
     <div class="playfield">
-      <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子蛇棋盘，方向键选点，回车落子"></canvas>
-      <div id="result" role="status" hidden>
-        <b>游戏结束</b>
-        <h2 id="outcome"></h2>
-        <p id="reason"></p>
-        <button id="again">再来一局</button>
+      <div class="surface">
+        <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子蛇棋盘，方向键选点，回车落子"></canvas>
+        <i class="mark mine" hidden></i>
+        <i class="mark theirs" hidden></i>
+        <div id="result" role="status" hidden>
+          <b>游戏结束</b>
+          <h2 id="outcome"></h2>
+          <p id="reason"></p>
+          <button id="again">再来一局</button>
+        </div>
+      </div>
+      <div class="last-moves">
+        <span><i class="mine"></i>你的落点<b id="blackMove"></b></span>
+        <span><i class="theirs"></i>电脑落点<b id="whiteMove"></b></span>
       </div>
     </div>
     <aside>
       <section aria-live="polite">
         <h2 id="phase"></h2>
-        <p class="hand" id="hand"></p>
+        <div class="hand" id="hand">
+          <canvas id="pieceIcon" width="96" height="96" aria-hidden="true"></canvas>
+          <div><div id="pieceName"></div><div id="effect"></div></div>
+        </div>
         <p id="hint"></p>
         <div class="row"><span class="player"><i class="stone black"></i>你 · 黑棋</span><strong id="blackCount"></strong></div>
         <p id="blackLengths"></p>
@@ -96,15 +126,15 @@
         <p id="whiteLengths"></p>
         <div class="zones">
           <span style="background:#ffd5bb">火 · 缩短一格</span>
-          <span style="background:#c9edd7">风 · 每次两步</span>
-          <span style="background:#ead6ae">土 · 两轮一步</span>
+          <span style="background:#c9edd7">风 · 每次四步</span>
+          <span style="background:#ead6ae">土 · 隔轮两步</span>
           <span style="background:#c6e6f8">水 · 增长一格</span>
         </div>
       </section>
       <section class="rules">
         <h2>玩法</h2>
-        <p>每次己方行动按蛇头起点结算。中线走一步，火、水各走一步后改变长度，风走两步，土先停一轮再走一步。</p>
-        <details open>
+        <p>每次己方落子，蛇按起点行动。中线、火象和水象走两步，风象走四步，土象先停一轮再走两步。火、水每次行动只改变一次长度。</p>
+        <details>
           <summary>道具与特殊棋</summary>
           <p>双方每第 10 手获得随机道具棋，其余手有 10% 概率是小炸弹。</p>
           <p>道具棋按棋色参与五连和炸弹组合。道具留在原位，蛇身移开或炸弹引爆后，仍只有对方的蛇能吃。</p>
@@ -217,7 +247,16 @@ const buffCell = -4
 const mineCell = -5
 const buffNames = { '×2': '翻倍', '分': '分裂', '爆': '布雷', '盾': '护盾' }
 const buffTypes = Object.keys(buffNames)
-let stones, snakes, bombs, cursor, turn, ended, last
+const handEffects = {
+  '×2': '可连线。白蛇吃到后长度最多翻倍。',
+  '分': '可连线。白蛇吃到后，蛇身受击时可分裂。',
+  '爆': '可连线。白蛇吃到后，白方成蛇时会布雷。',
+  '盾': '可连线。白蛇吃到后可抵挡一次伤害。',
+  '小十字': '5 回合后炸上下左右四格，中心变回黑棋。双方的蛇都能拆弹。'
+}
+const markers = [null, document.querySelector('.mark.mine'), document.querySelector('.mark.theirs')]
+const moveLabels = [null, document.querySelector('#blackMove'), document.querySelector('#whiteMove')]
+let stones, snakes, bombs, cursor, turn, ended
 let buffs, hands, moves, mined, entered, roundEvents
 let computerTimer
 let blastTimer, blasts
@@ -319,14 +358,38 @@ function drawBlastArea(bomb, exploding) {
   ctx.restore()
 }
 
+function drawSpecial(context, type, owner, remaining = 5) {
+  const mine = type === '小十字'
+  const colors = ['#ffda5a', '#152231', '#fffef9']
+  context.save()
+  if (mine) {
+    context.fillStyle = '#9d2416'
+    context.beginPath()
+    context.roundRect(-35, -35, 70, 70, 14)
+    context.fill()
+    context.fillStyle = '#ff753e'
+    context.fillRect(-32, -12, 64, 24)
+    context.fillRect(-12, -32, 24, 64)
+  } else {
+    circle(context, 0, 0, 36, '#80500c')
+    circle(context, 0, 0, 33, '#ffcd3b')
+  }
+  circle(context, 0, 0, mine ? 25 : 28, colors[owner])
+  context.fillStyle = owner === 1 ? '#fffef9' : '#16222e'
+  context.font = 'bold 39px "Microsoft YaHei", sans-serif'
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.fillText(mine ? remaining : type, 0, 1)
+  context.restore()
+}
+
 function drawBomb(bomb) {
   const [x, y] = point(bomb.center)
   if (bomb.type === '小十字') {
-    circle(ctx, x, y, step * .45, '#a52818')
-    circle(ctx, x, y, step * .36, '#fee0a6')
-    ctx.fillStyle = '#8d2217'
-    ctx.font = 'bold 44px Arial'
-    ctx.fillText(bomb.remaining, x, y + 2)
+    ctx.save()
+    ctx.translate(x, y)
+    drawSpecial(ctx, bomb.type, bomb.stoneColor, bomb.remaining)
+    ctx.restore()
     return
   }
   const shift = bomb.type === '方形' ? step / 2 : 0
@@ -360,7 +423,6 @@ function drawBomb(bomb) {
 
 function drawBuff(cell, buff) {
   const [x, y] = point(cell)
-  const colors = ['#ffda5a', '#192832', '#fffef9']
   ctx.save()
   ctx.translate(x, y)
   if (stones[cell] < 0 && stones[cell] !== buffCell) {
@@ -373,13 +435,25 @@ function drawBuff(cell, buff) {
     }
     ctx.scale(.65, .65)
   }
-  circle(ctx, 0, 0, step * .48, '#96540e')
-  circle(ctx, 0, 0, step * .43, '#ffca37')
-  circle(ctx, 0, 0, step * .36, colors[buff.owner])
-  ctx.fillStyle = buff.owner === 1 ? '#fffafa' : '#282c31'
-  ctx.font = 'bold 36px "Microsoft YaHei", sans-serif'
-  ctx.fillText(buff.type, 0, 1)
+  drawSpecial(ctx, buff.type, buff.owner)
   ctx.restore()
+}
+
+function markMove(cell, hand) {
+  const marker = markers[turn]
+  const other = markers[3 - turn]
+  if (other.dataset.cell === String(cell)) other.hidden = true
+  marker.dataset.cell = cell
+  marker.hidden = false
+  const [x, y] = point(cell)
+  marker.style.left = x / board.width * 100 + '%'
+  marker.style.top = y / board.height * 100 + '%'
+  moveLabels[turn].textContent = hand === '小十字' ? '小炸弹' : buffNames[hand] || ''
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    marker.animate([{ scale: 1.75, opacity: .25 }, { scale: 1, opacity: 1 }], {
+      duration: 410, easing: 'ease-out'
+    })
+  }
 }
 
 function draw() {
@@ -394,20 +468,32 @@ function draw() {
   }
   for (const bomb of bombs) drawBomb(bomb)
   for (const [cell, buff] of buffs) drawBuff(cell, buff)
-  if (stones[last] > 0 && !buffs.has(last)) circle(ctx, ...point(last), 7, '#ed6942')
   if (!ended && turn === 1 && stones[cursor] === 0) {
-    ctx.globalAlpha = 0.5
-    if (hands[turn] === '小十字') drawBomb({ center: cursor, type: '小十字', remaining: 5 })
-    else if (hands[turn]) drawBuff(cursor, { type: hands[turn], owner: turn })
+    ctx.globalAlpha = hands[turn] ? .82 : .5
+    if (hands[turn] === '小十字') {
+      drawBlastArea({ area: mineArea(cursor) }, false)
+      drawBomb({ center: cursor, type: '小十字', stoneColor: turn })
+    } else if (hands[turn]) drawBuff(cursor, { type: hands[turn], owner: turn })
     else drawStone(cursor, turn)
     ctx.globalAlpha = 1
   }
 }
 
 function updateCounts() {
-  const hand = hands[turn]
-  const piece = hand === '小十字' ? '小十字炸弹' : hand ? buffNames[hand] + '棋 · 送给对方' : '普通棋'
-  document.querySelector('#hand').textContent = ended ? '' : names[turn] + '第 ' + (moves[turn] + 1) + ' 手 · ' + piece
+  const hand = hands[1]
+  const panel = document.querySelector('#hand')
+  panel.hidden = ended
+  panel.classList.toggle('special', !!hand)
+  const piece = hand === '小十字' ? '小十字炸弹' : hand ? buffNames[hand] + '棋' : '普通黑棋'
+  document.querySelector('#pieceName').textContent = '你的第 ' + (moves[1] + 1) + ' 手 · ' + piece
+  document.querySelector('#effect').textContent = handEffects[hand] || ''
+  const icon = document.querySelector('#pieceIcon').getContext('2d')
+  icon.clearRect(0, 0, 96, 96)
+  icon.save()
+  icon.translate(48, 48)
+  if (hand) drawSpecial(icon, hand, 1)
+  else circle(icon, 0, 0, 38, '#152231')
+  icon.restore()
   for (const owner of [1, 2]) {
     const count = stones.filter(s => s === owner).length
     document.querySelector(owner === 1 ? '#blackCount' : '#whiteCount').textContent = count
@@ -441,8 +527,12 @@ function releaseCell(cell) {
   stones[cell] = buffs.has(cell) ? buffCell : 0
 }
 
+function mineArea(cell) {
+  return new Set(neighbors.map(([dx, dy]) => offset(cell, dx, dy)).filter(c => c >= 0))
+}
+
 function placeMine(cell, owner, stoneColor = owner) {
-  const area = new Set(neighbors.map(([dx, dy]) => offset(cell, dx, dy)).filter(c => c >= 0))
+  const area = mineArea(cell)
   stones[cell] = mineCell
   bombs.push({ type: '小十字', center: cell, parts: [cell], area, owner, stoneColor, remaining: 5 })
 }
@@ -484,7 +574,11 @@ function reset() {
   mined = [false, false, false]
   entered = [false, false, false]
   roundEvents = []
-  cursor = last = -1
+  cursor = -1
+  for (const owner of [1, 2]) {
+    markers[owner].hidden = true
+    moveLabels[owner].textContent = ''
+  }
   turn = 1
   ended = false
   result.hidden = true
@@ -697,9 +791,11 @@ function moveSnake(snake, events) {
   const zone = zoneAt(snake.body[0])
   snake.resting = zone === '土' && !snake.resting
   if (snake.resting) return
-  const moved = moveOneStep(snake, events)
+  const steps = zone === '风' ? 4 : 2
+  for (let i = 0; i < steps; i++) {
+    if (!moveOneStep(snake, events)) break
+  }
   if (!snake.body.length) return
-  if (zone === '风' && moved) moveOneStep(snake, events)
   if (zone === '水') extendTail(snake, 1)
   if (zone === '火' && !absorbDamage(snake, events)) {
     cutSnake(snake, snake.body.length - 1)
@@ -720,10 +816,10 @@ function finish(winner, reason) {
 
 function play(cell) {
   if (ended || stones[cell] !== 0) return
-  last = cell
   const activeBombs = [...bombs]
   const asMines = mined[turn]
   const hand = hands[turn]
+  markMove(cell, hand)
   moves[turn]++
   hands[turn] = nextHand(turn)
   if (turn === 1) roundEvents = []
