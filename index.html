@@ -46,7 +46,16 @@
   .black { background: radial-gradient(at 30% 25%, #56646b, #15242b) }
   .white { background: radial-gradient(at 30% 25%, white, #e3e2d8); border: 1px solid #d8d5c6 }
   .guide { width: 100%; display: block; margin: 12px 0 6px }
-  .rules p + p { margin-top: 10px }
+  .rules p + p, details, details p { margin-top: 10px }
+  summary { cursor: pointer; font-weight: bold }
+  .zones { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 14px; font-size: 14px }
+  .zones span { text-align: center; border-radius: 7px; padding: 5px 0 }
+  .hand { margin: 8px 0; font-size: 15px; font-weight: bold; color: #864318 }
+  .token {
+    display: inline-grid; place-items: center; width: 25px; height: 25px; margin-right: 6px;
+    border-radius: 50%; border: 1px solid #a46b1e; background: #ffda5a; color: #282c31;
+  }
+  #hint { overflow-wrap: anywhere }
   .win { color: #09865a }
   strong { font-size: 24px; font-variant-numeric: tabular-nums }
   @media (max-width: 760px) {
@@ -79,22 +88,46 @@
     <aside>
       <section aria-live="polite">
         <h2 id="phase"></h2>
+        <p class="hand" id="hand"></p>
         <p id="hint"></p>
         <div class="row"><span class="player"><i class="stone black"></i>你 · 黑棋</span><strong id="blackCount"></strong></div>
         <p id="blackLengths"></p>
         <div class="row"><span class="player"><i class="stone white"></i>电脑 · 白棋</span><strong id="whiteCount"></strong></div>
         <p id="whiteLengths"></p>
+        <div class="zones">
+          <span style="background:#ffd5bb">火 · 缩短一格</span>
+          <span style="background:#c9edd7">风 · 每次两步</span>
+          <span style="background:#ead6ae">土 · 两轮一步</span>
+          <span style="background:#c6e6f8">水 · 增长一格</span>
+        </div>
       </section>
       <section class="rules">
         <h2>玩法</h2>
+        <p>每次己方行动按蛇头起点结算。中线走一步，火、水各走一步后改变长度，风走两步，土先停一轮再走一步。</p>
+        <details open>
+          <summary>道具与特殊棋</summary>
+          <p>双方各自的第 10、20、30 手等会拿到随机道具棋，只能由对方的蛇吃。其余手有 10% 概率是小炸弹。特殊棋不参与连线。</p>
+          <p>十字和对角炸弹爆炸后，中心留下双方都能吃的金色道具。</p>
+          <p><b class="token">×2</b>翻倍　从尾部向空位延伸，最多增长到原来的两倍。</p>
+          <p><b class="token">分</b>分裂　蛇身下次被咬或炸中时，保留两段各至少两格的蛇。太短的部分无法存活。</p>
+          <p><b class="token">爆</b>布雷　本局此后每次己方成蛇，给对方的补子都变成小十字炸弹。</p>
+          <p><b class="token">盾</b>护盾　抵挡一次撕咬、爆炸或火象伤害。</p>
+          <p>小十字炸弹倒计时 5 回合，只炸上下左右相邻的四格。</p>
+        </details>
+        <details>
+        <summary>成蛇、追击与胜负</summary>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p><b>胜负</b>　你执黑先手，电脑执白。双方都落过子后，没有蛇也没有普通棋子的一方落败。炸弹不算棋子。</p>
+        <p><b>胜负</b>　你执黑先手，电脑执白。双方都有过棋子后，没有蛇也没有棋子的一方落败。炸弹不算棋子。</p>
         <p><b>成蛇</b>　横、竖或斜着恰好五连变蛇，交叉五连出双蛇。每条新蛇为对方随机补 5 子，周围八格留空。</p>
-        <p><b>回合</b>　你下黑棋时，所有黑蛇各走一格。电脑下白棋时，所有白蛇各走一格。</p>
-        <p><b>追击</b>　蛇沿上下左右追最近的敌方棋子或短蛇，吃子或咬蛇都只长一格。</p>
+        <p><b>回合</b>　你下黑棋时黑蛇行动，电脑下白棋时白蛇行动。</p>
+        <p><b>追击</b>　蛇向最近的食物、道具或敌方短蛇移动。吃子或咬蛇长一格。蛇会绕路，追击时被自己的身体围死就死亡。</p>
         <p><b>咬断</b>　只有长蛇能咬短蛇。咬中蛇身，从咬点到尾巴消失。咬中头或只剩头，蛇就死亡。</p>
-        <p><b>炸弹</b>　同色四子围成 2×2 方块炸 4×4。五子在 3×3 内摆成「＋」炸整行整列，摆成「×」炸两条斜线。双蛇优先，其次成弹。</p>
+        </details>
+        <details>
+        <summary>大炸弹</summary>
+        <p>同色四子围成 2×2 方块炸 4×4。五子在 3×3 内摆成「＋」炸整行整列，摆成「×」炸两条斜线。双蛇优先，其次成弹。</p>
         <p>再落 6 子后引爆。红框内的棋子清空，蛇身从炸点断到尾巴，只剩头就死亡。</p>
+        </details>
       </section>
     </aside>
   </div>
@@ -105,6 +138,18 @@ const ctx = board.getContext('2d')
 const size = 15
 const snakeLength = 5
 const step = board.width / (size + 1)
+const middle = Math.floor(size / 2)
+const zones = [
+  { name: '火', color: '#f5af90' }, { name: '风', color: '#b9dfbe' },
+  { name: '土', color: '#e1c38f' }, { name: '水', color: '#afd7e9' }
+]
+
+function zoneAt(cell) {
+  const x = cell % size
+  const y = Math.floor(cell / size)
+  if (x === middle || y === middle) return '中'
+  return zones[(y > middle ? 2 : 0) + (x > middle ? 1 : 0)].name
+}
 
 function circle(context, x, y, radius, color) {
   context.beginPath()
@@ -130,9 +175,21 @@ const logo = document.querySelector('#logo').getContext('2d')
 drawSnake(logo, [[94, 22], [56, 22], [56, 60], [20, 60]], 1, 18)
 
 function drawGrid() {
-  ctx.fillStyle = '#f2c47d'
+  ctx.fillStyle = '#fae7c0'
   ctx.fillRect(0, 0, board.width, board.height)
-  ctx.strokeStyle = '#946032'
+  const span = (middle + .5) * step
+  ctx.font = 'bold 39px "Microsoft YaHei", sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  zones.forEach(({ name, color }, i) => {
+    const right = i % 2 === 1
+    const lower = i >= 2
+    ctx.fillStyle = color
+    ctx.fillRect(right ? board.width - span : 0, lower ? board.height - span : 0, span, span)
+    ctx.fillStyle = '#394540'
+    ctx.fillText(name, (right ? size : 1) * step, (lower ? size + .61 : .39) * step)
+  })
+  ctx.strokeStyle = '#574b38aa'
   ctx.lineWidth = 2
   ctx.beginPath()
   for (let i = 1; i <= size; i++) {
@@ -154,9 +211,13 @@ const phase = document.querySelector('#phase')
 const hint = document.querySelector('#hint')
 const result = document.querySelector('#result')
 const bombCell = -3
+const buffCell = -4
+const buffNames = { '×2': '翻倍', '分': '分裂', '爆': '布雷', '盾': '护盾' }
+const buffTypes = Object.keys(buffNames)
 let stones, snakes, bombs, cursor, turn, ended, last
+let buffs, hands, moves, mined, entered, roundEvents
 let computerTimer
-let blastTimer, blast
+let blastTimer, blasts
 
 function offset(cell, dx, dy) {
   const x = cell % size + dx
@@ -257,6 +318,14 @@ function drawBlastArea(bomb, exploding) {
 
 function drawBomb(bomb) {
   const [x, y] = point(bomb.center)
+  if (bomb.type === '小十字') {
+    circle(ctx, x, y, step * .45, '#a52818')
+    circle(ctx, x, y, step * .36, '#fee0a6')
+    ctx.fillStyle = '#8d2217'
+    ctx.font = 'bold 44px Arial'
+    ctx.fillText(bomb.remaining, x, y + 2)
+    return
+  }
   const shift = bomb.type === '方形' ? step / 2 : 0
   if (!shift) {
     for (const part of bomb.parts) {
@@ -286,10 +355,21 @@ function drawBomb(bomb) {
   ctx.restore()
 }
 
+function drawBuff(cell, buff) {
+  const [x, y] = point(cell)
+  const colors = ['#ffda5a', '#192832', '#fffef9']
+  circle(ctx, x, y, step * .48, '#96540e')
+  circle(ctx, x, y, step * .43, '#ffca37')
+  circle(ctx, x, y, step * .36, colors[buff.owner])
+  ctx.fillStyle = buff.owner === 1 ? '#fffafa' : '#282c31'
+  ctx.font = 'bold 36px "Microsoft YaHei", sans-serif'
+  ctx.fillText(buff.type, x, y + 1)
+}
+
 function draw() {
   drawGrid()
   for (const bomb of bombs) drawBlastArea(bomb, false)
-  if (blast) drawBlastArea(blast, true)
+  for (const bomb of blasts) drawBlastArea(bomb, true)
   for (const cell of cells) {
     if (stones[cell] > 0) drawStone(cell, stones[cell])
   }
@@ -297,26 +377,57 @@ function draw() {
     drawSnake(ctx, snakePath(snake.body), snake.owner, step * 0.45)
   }
   for (const bomb of bombs) drawBomb(bomb)
+  for (const [cell, buff] of buffs) drawBuff(cell, buff)
   if (stones[last] > 0) circle(ctx, ...point(last), 7, '#ed6942')
   if (!ended && turn === 1 && stones[cursor] === 0) {
     ctx.globalAlpha = 0.5
-    drawStone(cursor, turn)
+    if (hands[turn] === '小十字') drawBomb({ center: cursor, type: '小十字', remaining: 5 })
+    else if (hands[turn]) drawBuff(cursor, { type: hands[turn], owner: turn })
+    else drawStone(cursor, turn)
     ctx.globalAlpha = 1
   }
 }
 
 function updateCounts() {
-  document.querySelector('#blackCount').textContent = stones.filter(s => s === 1).length
-  document.querySelector('#whiteCount').textContent = stones.filter(s => s === 2).length
+  const hand = hands[turn]
+  const piece = hand === '小十字' ? '小十字炸弹' : hand ? buffNames[hand] + '棋 · 送给对方' : '普通棋'
+  document.querySelector('#hand').textContent = ended ? '' : names[turn] + '第 ' + (moves[turn] + 1) + ' 手 · ' + piece
   for (const owner of [1, 2]) {
-    const lengths = snakes.filter(s => s.owner === owner).map(s => s.body.length + ' 格')
+    const count = stones.filter(s => s === owner).length + [...buffs.values()].filter(b => b.owner === owner).length
+    document.querySelector(owner === 1 ? '#blackCount' : '#whiteCount').textContent = count
+    const lengths = snakes.filter(s => s.owner === owner).map(s => {
+      const effects = [zoneAt(s.body[0]), s.shield && '盾', s.split && '分'].filter(Boolean)
+      if (effects[0] === '土') effects[0] = s.resting ? '土·下次走' : '土·下次停'
+      return s.body.length + ' 格 (' + effects.join('·') + ')'
+    })
     const label = document.querySelector(owner === 1 ? '#blackLengths' : '#whiteLengths')
     const name = owner === 1 ? '黑蛇' : '白蛇'
-    label.textContent = lengths.length ? name + ' · ' + lengths.join('、') : ''
+    const text = lengths.length ? name + ' · ' + lengths.join('、') : ''
+    label.textContent = [text, mined[owner] && '布雷生效'].filter(Boolean).join(' · ')
   }
 }
 
-function scatterStones(color, count) {
+function randomBuff() {
+  return buffTypes[Math.floor(Math.random() * buffTypes.length)]
+}
+
+function nextHand(owner) {
+  if ((moves[owner] + 1) % 10 === 0) return randomBuff()
+  return Math.random() < .1 ? '小十字' : null
+}
+
+function placeBuff(cell, owner, type) {
+  stones[cell] = buffCell
+  buffs.set(cell, { owner, type })
+}
+
+function placeMine(cell, owner) {
+  const area = new Set(neighbors.map(([dx, dy]) => offset(cell, dx, dy)).filter(c => c >= 0))
+  stones[cell] = bombCell
+  bombs.push({ type: '小十字', center: cell, parts: [cell], area, owner, remaining: 5 })
+}
+
+function scatterStones(color, count, asMines) {
   const candidates = cells.filter(cell => stones[cell] === 0 && directions.every(([dx, dy]) =>
     !stones[offset(cell, dx, dy)] && !stones[offset(cell, -dx, -dy)]))
   // Try another placement when a random choice blocks the last available spaces.
@@ -333,17 +444,26 @@ function scatterStones(color, count) {
     }
   }
   choose(candidates, [])
-  for (const cell of best) stones[cell] = color
+  for (const cell of best) {
+    if (asMines) placeMine(cell, turn)
+    else stones[cell] = color
+  }
   return best.length
 }
 
 function reset() {
   clearTimeout(computerTimer)
   clearTimeout(blastTimer)
-  blast = null
+  blasts = []
   stones = Array(cells.length).fill(0)
   snakes = []
   bombs = []
+  buffs = new Map()
+  moves = [0, 0, 0]
+  hands = [null, nextHand(1), nextHand(2)]
+  mined = [false, false, false]
+  entered = [false, false, false]
+  roundEvents = []
   cursor = last = -1
   turn = 1
   ended = false
@@ -384,30 +504,98 @@ function formBomb(cell) {
   return null
 }
 
-function explode(bomb) {
+function explode(bomb, events) {
   for (const cell of bomb.area) {
-    if (stones[cell] > 0) stones[cell] = 0
+    if (stones[cell] > 0 || stones[cell] === buffCell) {
+      buffs.delete(cell)
+      stones[cell] = 0
+    }
   }
   for (const part of bomb.parts) stones[part] = 0
   bombs.splice(bombs.indexOf(bomb), 1)
-  for (const snake of snakes) {
+  for (const snake of [...snakes]) {
     const hit = snake.body.findIndex((cell, i) => i > 0 && bomb.area.has(cell))
-    if (hit >= 0) cutSnake(snake, hit)
+    if (hit >= 0 && !absorbDamage(snake, events)) {
+      damageSnake(snake, hit, events, bomb.area)
+    }
   }
-  snakes = snakes.filter(snake => snake.body.length >= 2)
-  blast = bomb
+}
+
+function tickBombs(activeBombs, events) {
+  for (const bomb of activeBombs) {
+    if (bomb.owner === turn) bomb.remaining--
+  }
+  const due = activeBombs.filter(bomb => bomb.remaining === 0)
+  if (!due.length) return
+  for (const bomb of due) explode(bomb, events)
+  for (const bomb of due) {
+    if (bomb.type === '十字' || bomb.type === '对角') placeBuff(bomb.center, 0, randomBuff())
+  }
+  events.push(due.length === 1 ? due[0].type + '炸弹引爆' : due.length + ' 枚炸弹引爆')
+  blasts = due
   clearTimeout(blastTimer)
   blastTimer = setTimeout(() => {
-    blast = null
+    blasts = []
     draw()
   }, 650)
 }
 
-function cutSnake(snake, hit) {
-  const survivingLength = hit < 2 ? 0 : hit
-  for (const part of snake.body.splice(survivingLength)) {
+function cutSnake(snake, keep) {
+  for (const part of snake.body.splice(keep < 2 ? 0 : keep)) {
     if (!snakes.some(other => other.body.includes(part))) stones[part] = 0
   }
+}
+
+function absorbDamage(snake, events) {
+  if (!snake.shield) return false
+  snake.shield = false
+  events.push(names[snake.owner] + '护盾抵挡了伤害')
+  return true
+}
+
+function damageSnake(snake, hit, events, area) {
+  if (hit > 0 && snake.split) {
+    snake.split = false
+    const pieces = [snake.body.slice(0, hit)]
+    for (const part of snake.body.slice(hit)) {
+      if (part === snake.body[hit] || area?.has(part)) pieces.push([])
+      else pieces.at(-1).push(part)
+    }
+    const viable = pieces.filter(piece => piece.length >= 2)
+    if (viable.length === 1 && viable[0].length >= 4) {
+      viable.push(viable[0].splice(Math.ceil(viable[0].length / 2)))
+    }
+    cutSnake(snake, 0)
+    for (const body of viable.slice(0, 2)) {
+      snakes.push({ owner: snake.owner, body })
+      for (const part of body) stones[part] = -snake.owner
+    }
+    const outcome = ['蛇身太短，分裂后死亡', '分裂后仅一段存活', '分裂成两条蛇']
+    events.push(names[snake.owner] + outcome[Math.min(viable.length, 2)])
+    return
+  }
+  cutSnake(snake, hit)
+  events.push(names[snake.owner] + (snake.body.length ? '蛇身被截断' : '一条蛇死亡'))
+}
+
+function extendTail(snake, amount) {
+  for (let i = 0; i < amount; i++) {
+    const tail = snake.body.at(-1)
+    const previous = snake.body.at(-2)
+    const options = neighbors.map(([dx, dy]) => offset(tail, dx, dy)).filter(c => stones[c] === 0)
+    if (!options.length) return
+    const next = options.includes(2 * tail - previous) ? 2 * tail - previous : options[0]
+    stones[next] = -snake.owner
+    snake.body.push(next)
+  }
+}
+
+function eatBuff(snake, type, events) {
+  if (type === '×2') extendTail(snake, snake.body.length)
+  if (type === '分') snake.split = true
+  if (type === '盾') snake.shield = true
+  if (type === '爆') mined[snake.owner] = true
+  events.push(names[snake.owner] + '获得' + buffNames[type])
 }
 
 function snakeLines(cell) {
@@ -422,10 +610,8 @@ function snakeLines(cell) {
   return bodies
 }
 
-function nextStep(snake) {
+function nextStep(snake, throughSelf = false) {
   const head = snake.body[0]
-  const tail = snake.body.at(-1)
-  const freeTail = snake.body.length > 2 && !snakes.some(other => other !== snake && other.body.includes(tail))
   const queue = [head]
   const first = new Map([[head, head]])
   for (let i = 0; i < queue.length; i++) {
@@ -435,16 +621,61 @@ function nextStep(snake) {
       if (next < 0 || first.has(next)) continue
       const step = current === head ? next : first.get(current)
       if (stones[next] === 3 - snake.owner) return step
+      if (stones[next] === buffCell && buffs.get(next).owner !== snake.owner) return step
       if (stones[next] === -(3 - snake.owner)) {
         const targets = snakes.filter(other => other.body.includes(next))
         if (targets.every(other => other.body.length < snake.body.length)) return step
       }
-      if (stones[next] !== 0 && !(next === tail && freeTail)) continue
+      if (stones[next] !== 0 && !(throughSelf && snake.body.includes(next))) continue
       first.set(next, step)
       queue.push(next)
     }
   }
+  // Only consider a collision if no safe route exists and our body blocks the pursuit.
+  if (!throughSelf) return nextStep(snake, true)
   return null
+}
+
+function moveOneStep(snake, events) {
+  const next = nextStep(snake)
+  if (next === null) return false
+  if (snake.body.includes(next)) {
+    cutSnake(snake, 0)
+    events.push(names[snake.owner] + '撞到自己，蛇死亡')
+    return false
+  }
+  const buff = buffs.get(next)
+  if (stones[next] === 0 || buff) {
+    const tail = snake.body.pop()
+    if (!snakes.some(other => other.body.includes(tail))) stones[tail] = 0
+  } else if (stones[next] > 0) {
+    events.push(names[snake.owner] + '吃一子')
+  } else {
+    const victims = snakes.filter(other => other.body.includes(next))
+    if (victims.some(other => absorbDamage(other, events))) return false
+    for (const other of victims) damageSnake(other, other.body.indexOf(next), events)
+  }
+  snake.body.unshift(next)
+  stones[next] = -snake.owner
+  if (buff) {
+    buffs.delete(next)
+    eatBuff(snake, buff.type, events)
+  }
+  return true
+}
+
+function moveSnake(snake, events) {
+  const zone = zoneAt(snake.body[0])
+  snake.resting = zone === '土' && !snake.resting
+  if (snake.resting) return
+  const moved = moveOneStep(snake, events)
+  if (!snake.body.length) return
+  if (zone === '风' && moved) moveOneStep(snake, events)
+  if (zone === '水') extendTail(snake, 1)
+  if (zone === '火' && !absorbDamage(snake, events)) {
+    cutSnake(snake, snake.body.length - 1)
+    events.push(names[snake.owner] + (snake.body.length ? '火象缩短一格' : '在火象中死亡'))
+  }
 }
 
 function finish(winner, reason) {
@@ -460,68 +691,60 @@ function finish(winner, reason) {
 
 function play(cell) {
   if (ended || stones[cell] !== 0) return
-  const opening = last === -1
-  stones[cell] = turn
   last = cell
-  const bodies = snakeLines(cell)
-  const newBomb = bodies.length === 2 ? null : formBomb(cell)
-  const formed = newBomb ? 0 : bodies.length
-  if (formed) {
-    for (const body of bodies) {
-      for (const part of body) stones[part] = -turn
-      snakes.push({ owner: turn, body })
-    }
-  }
+  const activeBombs = [...bombs]
+  const asMines = mined[turn]
+  const hand = hands[turn]
+  moves[turn]++
+  hands[turn] = nextHand(turn)
+  if (turn === 1) roundEvents = []
   const events = []
-  let eaten = 0
-  for (const snake of snakes) {
-    if (snake.owner !== turn) continue
-    const next = nextStep(snake)
-    if (next === null) continue
-    if (stones[next] === 0 || next === snake.body.at(-1)) {
-      const tail = snake.body.pop()
-      if (!snakes.some(other => other.body.includes(tail))) stones[tail] = 0
-    } else if (stones[next] > 0) {
-      eaten++
-    } else {
-      for (const other of snakes) {
-        const hit = other.body.indexOf(next)
-        if (hit < 0) continue
-        cutSnake(other, hit)
-        events.push(names[snake.owner] + (other.body.length ? '咬断了蛇身' : '吃掉了一条蛇'))
+  let formed = 0
+  if (hand === '小十字') {
+    placeMine(cell, turn)
+    events.push(names[turn] + '放置小十字炸弹')
+  } else if (hand) {
+    placeBuff(cell, turn, hand)
+    entered[turn] = true
+    events.push(names[turn] + '放置' + buffNames[hand] + '棋')
+  } else {
+    entered[turn] = true
+    stones[cell] = turn
+    const bodies = snakeLines(cell)
+    const bomb = bodies.length === 2 ? null : formBomb(cell)
+    if (bomb) events.push(bomb.type + '炸弹 · 3 回合')
+    else {
+      formed = bodies.length
+      for (const body of bodies) {
+        for (const part of body) stones[part] = -turn
+        snakes.push({ owner: turn, body })
       }
     }
-    snake.body.unshift(next)
-    stones[next] = -snake.owner
   }
+  for (const snake of snakes.filter(s => s.owner === turn)) moveSnake(snake, events)
+  tickBombs(activeBombs, events)
   snakes = snakes.filter(snake => snake.body.length)
-  // Each return to the owner's turn completes two moves after the bomb was placed.
-  for (const bomb of bombs) {
-    if (bomb !== newBomb && bomb.owner === turn) bomb.remaining--
-  }
-  const due = bombs.find(bomb => bomb.remaining === 0)
-  if (due) explode(due)
   if (formed) {
     const opponent = 3 - turn
-    const placed = scatterStones(opponent, formed * 5)
-    events.unshift((formed === 2 ? '双蛇成形' : '五子成蛇') + '，' + names[opponent] + '补 ' + placed + ' 子')
+    const placed = scatterStones(opponent, formed * 5, asMines)
+    const bonus = asMines ? '布下 ' + placed + ' 枚小炸弹' : names[opponent] + '补 ' + placed + ' 子'
+    events.unshift((formed === 2 ? '双蛇成形' : '五子成蛇') + '，' + bonus)
   }
-  updateCounts()
   turn = 3 - turn
   const eliminated = [1, 2].filter(color =>
-    !stones.includes(color) && !snakes.some(snake => snake.owner === color))
-  if (!opening && eliminated.length === 2) finish(0, '双方都没有蛇和棋子了')
-  else if (!opening && eliminated.length === 1) {
+    entered[color] && !stones.includes(color) && !snakes.some(snake => snake.owner === color)
+    && ![...buffs.values()].some(buff => buff.owner === color))
+  if (eliminated.length === 2) finish(0, '双方都没有蛇和棋子了')
+  else if (eliminated.length === 1) {
     const [loser] = eliminated
     finish(3 - loser, names[loser] + '已没有蛇和棋子')
   } else if (!stones.includes(0)) finish(0, '棋盘已满')
+  updateCounts()
   if (!ended) {
     phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
-    if (eaten) events.push('吃掉 ' + eaten + ' 子')
-    if (due) events.push(due.type + '炸弹已引爆')
-    if (newBomb) events.push(newBomb.type + '炸弹将在 3 回合后爆炸')
     const status = snakes.length ? '场上有 ' + snakes.length + ' 条蛇' : '五子连线变蛇，围方、十字或对角成弹'
-    hint.textContent = events.join('，') || status
+    roundEvents.push(...events)
+    hint.textContent = roundEvents.join('，') || status
   }
   draw()
 }
