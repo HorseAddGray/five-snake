@@ -21,6 +21,15 @@
   }
   button:hover { background: #f3faf7 }
   .game { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px }
+  .playfield { position: relative; align-self: start; width: 100% }
+  #result {
+    position: absolute; inset: 0; background: #0e242cb3; border-radius: 22px;
+    text-align: center; color: white; padding: 12px;
+  }
+  #result:not([hidden]) { display: grid; place-content: center; justify-items: center; gap: 12px }
+  #result h2 { font-size: clamp(30px, 6vw, 54px); line-height: 1.2; margin: 0 }
+  #result p { color: #fffefa; font-size: 16px }
+  #again { margin-top: 10px; color: #203c43; background: #ffda8e; border: none }
   #board {
     width: 100%; aspect-ratio: 1; display: block; cursor: crosshair;
     border-radius: 22px; box-shadow: 0 6px 0 #bb874a, 0 15px 28px #25474622;
@@ -58,7 +67,15 @@
     <button id="restart">↻ 重新开局</button>
   </header>
   <div class="game">
-    <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子蛇棋盘，方向键选点，回车落子"></canvas>
+    <div class="playfield">
+      <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子蛇棋盘，方向键选点，回车落子"></canvas>
+      <div id="result" role="status" hidden>
+        <b>游戏结束</b>
+        <h2 id="outcome"></h2>
+        <p id="reason"></p>
+        <button id="again">再来一局</button>
+      </div>
+    </div>
     <aside>
       <section aria-live="polite">
         <h2 id="phase"></h2>
@@ -71,13 +88,12 @@
       <section class="rules">
         <h2>玩法</h2>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p>你执黑先手，电脑自动下白棋。横、竖或斜着连成恰好五颗同色棋子，黑棋变黑蛇，白棋变白蛇。</p>
-        <p>一手同时完成两条交叉的五连，就能生成两条蛇。</p>
-        <p>同色四子紧挨着摆成 2×2 正方形会变成炸弹。若同时连成直线，优先成弹。</p>
-        <p>炸弹上的数字是剩余回合。双方各下一手算一回合，成弹后再落 6 子，蛇移动后引爆，清除红框内 4×4 范围的双方棋子。</p>
-        <p>从第一节被炸中的蛇身起，直到蛇尾都会消失。蛇至少要剩下两格（蛇头和一节蛇身）才能存活，只剩蛇头就会死亡。</p>
-        <p>每落一子，所有蛇都朝最近能到达的对手棋子走一格，只能走上、下、左、右。吃到一子，蛇身长一格。</p>
-        <p>蛇会绕开炸弹、己方棋子和所有蛇身。最后一颗普通棋子被吃掉或炸掉的一方落败，双方同时失去最后一子则平局。</p>
+        <p><b>胜负</b>　你执黑先手，电脑执白。对方最后一条蛇被吃掉或炸死，你就赢了。</p>
+        <p><b>成蛇</b>　横、竖或斜着恰好五连变蛇，交叉五连出双蛇。每条新蛇为己方随机补 5 子，周围八格留空。</p>
+        <p><b>追击</b>　每落一子，蛇上下左右走一格，追最近的敌方棋子或短蛇。吃子或咬蛇都只长一格。</p>
+        <p><b>咬断</b>　只有长蛇能咬短蛇。咬中蛇身，从咬点到尾巴消失。咬中头或只剩头，蛇就死亡。</p>
+        <p><b>炸弹</b>　同色四子围成 2×2 方块炸 4×4。五子在 3×3 内摆成「＋」炸整行整列，摆成「×」炸两条斜线。双蛇优先，其次成弹。</p>
+        <p>再落 6 子后引爆。红框内的棋子清空，蛇身从炸点断到尾巴，只剩头就死亡。</p>
       </section>
     </aside>
   </div>
@@ -110,7 +126,7 @@ function eyes(context, x, y, scale, angle) {
 }
 
 const logo = document.querySelector('#logo').getContext('2d')
-drawSnake(logo, [[94, 24], [65, 29], [48, 54], [21, 61]], 1, 18)
+drawSnake(logo, [[94, 22], [56, 22], [56, 60], [20, 60]], 1, 18)
 
 function drawGrid() {
   ctx.fillStyle = '#f2c47d'
@@ -135,10 +151,11 @@ const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const names = ['', '黑方', '白方']
 const phase = document.querySelector('#phase')
 const hint = document.querySelector('#hint')
+const result = document.querySelector('#result')
 const bombCell = -3
 let stones, snakes, bombs, cursor, turn, ended, last
 let computerTimer
-let blastTimer, blastCorner
+let blastTimer, blast
 
 function offset(cell, dx, dy) {
   const x = cell % size + dx
@@ -177,7 +194,7 @@ function drawSnake(context, points, owner, radius) {
   const fill = black ? '#202b35' : '#fffdf6'
   context.save()
   context.lineCap = 'round'
-  context.lineJoin = 'round'
+  context.lineJoin = 'miter'
   context.beginPath()
   for (const [x, y] of points) context.lineTo(x, y)
   context.strokeStyle = outline
@@ -202,27 +219,54 @@ function point(cell) {
   return [(cell % size + 1) * step, (Math.floor(cell / size) + 1) * step]
 }
 
-function drawBlastArea(corner, exploding) {
-  const [x, y] = point(corner)
-  const left = Math.max(step / 2, x - 1.5 * step)
-  const top = Math.max(step / 2, y - 1.5 * step)
-  const width = Math.min(board.width - step / 2, x + 2.5 * step) - left
-  const height = Math.min(board.height - step / 2, y + 2.5 * step) - top
+function snakePath(body) {
+  const path = [point(body[0])]
+  for (let i = 1; i < body.length; i++) {
+    const [x, y] = path.at(-1)
+    const [nextX, nextY] = point(body[i])
+    // A diagonal five starts on diagonal intersections. Draw its links with right angles.
+    if (x !== nextX && y !== nextY) {
+      const corner = offset(body[i - 1], Math.sign(nextX - x), 0)
+      path.push(stones[corner] === 0 ? [nextX, y] : [x, nextY])
+    }
+    path.push([nextX, nextY])
+  }
+  return path
+}
+
+function drawBlastArea(bomb, exploding) {
   ctx.save()
   ctx.fillStyle = exploding ? '#ff6d20aa' : '#df492122'
   ctx.strokeStyle = exploding ? '#fff5ad' : '#bd4019'
-  ctx.lineWidth = exploding ? 9 : 4
-  if (!exploding) ctx.setLineDash([14, 8])
-  ctx.fillRect(left, top, width, height)
-  ctx.strokeRect(left, top, width, height)
+  ctx.lineWidth = exploding ? 6 : 3
+  if (!exploding) ctx.setLineDash([12, 8])
+  ctx.beginPath()
+  for (const cell of bomb.area) {
+    const [x, y] = point(cell)
+    ctx.fillRect(x - step / 2, y - step / 2, step, step)
+    for (const [dx, dy] of neighbors) {
+      if (bomb.area.has(offset(cell, dx, dy))) continue
+      ctx.moveTo(x + (dx - dy) * step / 2, y + (dy + dx) * step / 2)
+      ctx.lineTo(x + (dx + dy) * step / 2, y + (dy - dx) * step / 2)
+    }
+  }
+  ctx.stroke()
   ctx.restore()
 }
 
 function drawBomb(bomb) {
-  const [x, y] = point(bomb.corner)
+  const [x, y] = point(bomb.center)
+  const shift = bomb.type === '方形' ? step / 2 : 0
+  if (!shift) {
+    for (const part of bomb.parts) {
+      circle(ctx, ...point(part), step * .25, '#bf431e')
+      circle(ctx, ...point(part), step * .17, bomb.owner === 1 ? '#202b35' : '#fffdf6')
+    }
+  }
   ctx.save()
-  ctx.translate(x + step / 2, y + step / 2)
-  ctx.scale(step, step)
+  ctx.translate(x + shift, y + shift)
+  const scale = shift ? step : step * .8
+  ctx.scale(scale, scale)
   ctx.strokeStyle = '#71361c'
   ctx.lineWidth = .09
   ctx.beginPath()
@@ -243,13 +287,13 @@ function drawBomb(bomb) {
 
 function draw() {
   drawGrid()
-  for (const bomb of bombs) drawBlastArea(bomb.corner, false)
-  if (blastCorner !== null) drawBlastArea(blastCorner, true)
+  for (const bomb of bombs) drawBlastArea(bomb, false)
+  if (blast) drawBlastArea(blast, true)
   for (const cell of cells) {
     if (stones[cell] > 0) drawStone(cell, stones[cell])
   }
   for (const snake of snakes) {
-    drawSnake(ctx, snake.body.map(point), snake.owner, step * 0.45)
+    drawSnake(ctx, snakePath(snake.body), snake.owner, step * 0.45)
   }
   for (const bomb of bombs) drawBomb(bomb)
   if (stones[last] > 0) circle(ctx, ...point(last), 7, '#ed6942')
@@ -260,9 +304,9 @@ function draw() {
   }
 }
 
-function updateCounts(black, white) {
-  document.querySelector('#blackCount').textContent = black
-  document.querySelector('#whiteCount').textContent = white
+function updateCounts() {
+  document.querySelector('#blackCount').textContent = stones.filter(s => s === 1).length
+  document.querySelector('#whiteCount').textContent = stones.filter(s => s === 2).length
   for (const owner of [1, 2]) {
     const lengths = snakes.filter(s => s.owner === owner).map(s => s.body.length + ' 格')
     const label = document.querySelector(owner === 1 ? '#blackLengths' : '#whiteLengths')
@@ -271,30 +315,67 @@ function updateCounts(black, white) {
   }
 }
 
+function scatterStones(color, count) {
+  const candidates = cells.filter(cell => stones[cell] === 0 && directions.every(([dx, dy]) =>
+    !stones[offset(cell, dx, dy)] && !stones[offset(cell, -dx, -dy)]))
+  // Try another placement when a random choice blocks the last available spaces.
+  let best = []
+  function choose(available, chosen) {
+    if (chosen.length > best.length) best = chosen
+    while (best.length < count && chosen.length + available.length > best.length) {
+      const index = Math.floor(Math.random() * available.length)
+      const [cell] = available.splice(index, 1)
+      const rest = available.filter(other =>
+        Math.abs(cell % size - other % size) > 1 ||
+        Math.abs(Math.floor(cell / size) - Math.floor(other / size)) > 1)
+      choose(rest, [...chosen, cell])
+    }
+  }
+  choose(candidates, [])
+  for (const cell of best) stones[cell] = color
+  return best.length
+}
+
 function reset() {
   clearTimeout(computerTimer)
   clearTimeout(blastTimer)
-  blastCorner = null
+  blast = null
   stones = Array(cells.length).fill(0)
   snakes = []
   bombs = []
   cursor = last = -1
   turn = 1
   ended = false
+  result.hidden = true
   phase.className = ''
   phase.textContent = '轮到你下黑棋'
   hint.textContent = '点击棋盘上的交叉点开始'
-  updateCounts(0, 0)
+  updateCounts()
   draw()
 }
 
+const bombPatterns = [
+  { type: '十字', shape: [[0, 0], ...neighbors] },
+  { type: '对角', shape: [[0, 0], [-1, -1], [1, 1], [-1, 1], [1, -1]] },
+  { type: '方形', shape: [[0, 0], [1, 0], [0, 1], [1, 1]] }
+]
+
 function formBomb(cell) {
-  for (const dx of [-1, 1]) {
-    for (const dy of [-1, 1]) {
-      const square = [cell, offset(cell, dx, 0), offset(cell, 0, dy), offset(cell, dx, dy)]
-      if (!square.every(part => stones[part] === turn)) continue
-      for (const part of square) stones[part] = bombCell
-      const bomb = { corner: Math.min(...square), owner: turn, remaining: 3 }
+  for (const { type, shape } of bombPatterns) {
+    for (const [dx, dy] of shape) {
+      const center = offset(cell, -dx, -dy)
+      if (center < 0) continue
+      const parts = shape.map(([x, y]) => offset(center, x, y))
+      if (!parts.every(part => stones[part] === turn)) continue
+      const area = new Set(cells.filter(target => {
+        const x = target % size - center % size
+        const y = Math.floor(target / size) - Math.floor(center / size)
+        if (type === '十字') return x === 0 || y === 0
+        if (type === '对角') return Math.abs(x) === Math.abs(y)
+        return x >= -1 && x <= 2 && y >= -1 && y <= 2
+      }))
+      const bomb = { type, center, parts, area, owner: turn, remaining: 3 }
+      for (const part of parts) stones[part] = bombCell
       bombs.push(bomb)
       return bomb
     }
@@ -302,39 +383,33 @@ function formBomb(cell) {
   return null
 }
 
-function explode(bomb, counts) {
-  const area = new Set()
-  for (let dx = -1; dx <= 2; dx++) {
-    for (let dy = -1; dy <= 2; dy++) {
-      const cell = offset(bomb.corner, dx, dy)
-      if (cell < 0) continue
-      area.add(cell)
-      if (stones[cell] > 0) {
-        counts[stones[cell]]--
-        stones[cell] = 0
-      }
-    }
+function explode(bomb) {
+  for (const cell of bomb.area) {
+    if (stones[cell] > 0) stones[cell] = 0
   }
-  for (const part of [0, 1, size, size + 1]) stones[bomb.corner + part] = 0
+  for (const part of bomb.parts) stones[part] = 0
   bombs.splice(bombs.indexOf(bomb), 1)
   for (const snake of snakes) {
-    const hit = snake.body.findIndex((cell, i) => i > 0 && area.has(cell))
-    if (hit < 0) continue
-    const survivingLength = hit === 1 ? 0 : hit
-    for (const part of snake.body.splice(survivingLength)) {
-      if (!snakes.some(other => other.body.includes(part))) stones[part] = 0
-    }
+    const hit = snake.body.findIndex((cell, i) => i > 0 && bomb.area.has(cell))
+    if (hit >= 0) cutSnake(snake, hit)
   }
   snakes = snakes.filter(snake => snake.body.length >= 2)
-  blastCorner = bomb.corner
+  blast = bomb
   clearTimeout(blastTimer)
   blastTimer = setTimeout(() => {
-    blastCorner = null
+    blast = null
     draw()
   }, 650)
 }
 
-function formSnakes(cell) {
+function cutSnake(snake, hit) {
+  const survivingLength = hit < 2 ? 0 : hit
+  for (const part of snake.body.splice(survivingLength)) {
+    if (!snakes.some(other => other.body.includes(part))) stones[part] = 0
+  }
+}
+
+function snakeLines(cell) {
   const bodies = []
   for (const [dx, dy] of directions) {
     const body = line(cell, turn, dx, dy)
@@ -343,18 +418,13 @@ function formSnakes(cell) {
     bodies.push(body)
     if (bodies.length === 2) break
   }
-  // Both lines must be found before changing the shared stone into a snake segment.
-  for (const body of bodies) {
-    for (const part of body) stones[part] = -turn
-    snakes.push({ owner: turn, body })
-  }
-  return bodies.length
+  return bodies
 }
 
 function nextStep(snake) {
   const head = snake.body[0]
   const tail = snake.body.at(-1)
-  const freeTail = !snakes.some(other => other !== snake && other.body.includes(tail))
+  const freeTail = snake.body.length > 2 && !snakes.some(other => other !== snake && other.body.includes(tail))
   const queue = [head]
   const first = new Map([[head, head]])
   for (let i = 0; i < queue.length; i++) {
@@ -364,6 +434,10 @@ function nextStep(snake) {
       if (next < 0 || first.has(next)) continue
       const step = current === head ? next : first.get(current)
       if (stones[next] === 3 - snake.owner) return step
+      if (stones[next] === -(3 - snake.owner)) {
+        const targets = snakes.filter(other => other.body.includes(next))
+        if (targets.every(other => other.body.length < snake.body.length)) return step
+      }
       if (stones[next] !== 0 && !(next === tail && freeTail)) continue
       first.set(next, step)
       queue.push(next)
@@ -372,67 +446,89 @@ function nextStep(snake) {
   return null
 }
 
+function finish(winner, reason) {
+  ended = true
+  phase.className = winner ? 'win' : ''
+  phase.textContent = winner ? names[winner] + '获胜！' : '平局'
+  hint.textContent = reason
+  document.querySelector('#outcome').textContent = ['平局', '你赢了！', '电脑获胜'][winner]
+  document.querySelector('#reason').textContent = reason
+  result.hidden = false
+  document.querySelector('#again').focus({ preventScroll: true })
+}
+
 function play(cell) {
   if (ended || stones[cell] !== 0) return
   stones[cell] = turn
   last = cell
-  const newBomb = formBomb(cell)
-  const formed = newBomb ? 0 : formSnakes(cell)
-  const counts = [0, 0, 0]
-  for (const stone of stones) {
-    if (stone > 0) counts[stone]++
+  const bodies = snakeLines(cell)
+  const newBomb = bodies.length === 2 ? null : formBomb(cell)
+  const formed = newBomb ? 0 : bodies.length
+  if (formed) {
+    for (const body of bodies) {
+      for (const part of body) stones[part] = -turn
+      snakes.push({ owner: turn, body })
+    }
   }
+  const events = []
   let eaten = 0
-  let winner = 0
   for (const snake of snakes) {
+    if (!snake.body.length) continue
     const next = nextStep(snake)
     if (next === null) continue
     if (stones[next] === 0 || next === snake.body.at(-1)) {
       const tail = snake.body.pop()
       if (!snakes.some(other => other.body.includes(tail))) stones[tail] = 0
-    } else {
+    } else if (stones[next] > 0) {
       eaten++
-      counts[3 - snake.owner]--
-      if (counts[3 - snake.owner] === 0) winner = snake.owner
+    } else {
+      for (const other of snakes) {
+        const hit = other.body.indexOf(next)
+        if (hit < 0) continue
+        cutSnake(other, hit)
+        events.push(names[snake.owner] + (other.body.length ? '咬断了蛇身' : '吃掉了一条蛇'))
+      }
+      if (!snakes.some(other => other.owner !== snake.owner && other.body.length)) {
+        finish(snake.owner, names[3 - snake.owner] + '最后一条蛇被吃掉')
+      }
     }
     snake.body.unshift(next)
     stones[next] = -snake.owner
-    if (winner) break
+    if (ended) break
   }
+  snakes = snakes.filter(snake => snake.body.length)
   // Each return to the owner's turn completes two moves after the bomb was placed.
-  let exploded = false
-  if (!winner) {
+  let due
+  if (!ended) {
     for (const bomb of bombs) {
       if (bomb !== newBomb && bomb.owner === turn) bomb.remaining--
     }
-    const due = bombs.find(bomb => bomb.remaining === 0)
+    due = bombs.find(bomb => bomb.remaining === 0)
     if (due) {
-      const before = counts.slice()
-      explode(due, counts)
-      exploded = true
-      const blackLost = before[1] > 0 && counts[1] === 0
-      const whiteLost = before[2] > 0 && counts[2] === 0
-      if (blackLost !== whiteLost) winner = blackLost ? 2 : 1
+      const owners = new Set(snakes.map(s => s.owner))
+      explode(due)
+      for (const snake of snakes) owners.delete(snake.owner)
+      if (owners.size === 2) finish(0, '双方最后一条蛇同时被炸死')
+      if (owners.size === 1) {
+        const [loser] = owners
+        finish(3 - loser, names[loser] + '最后一条蛇被炸死')
+      }
     }
   }
-  const [, black, white] = counts
-  updateCounts(black, white)
+  if (formed) {
+    const placed = scatterStones(turn, formed * 5)
+    events.unshift((formed === 2 ? '双蛇成形' : '五子成蛇') + '，' + names[turn] + '补 ' + placed + ' 子')
+  }
+  updateCounts()
   turn = 3 - turn
-  ended = winner > 0 || (!black && !white && (exploded || !bombs.length)) || !stones.includes(0)
-  phase.className = winner ? 'win' : ''
-  if (winner) {
-    phase.textContent = names[winner] + '获胜！'
-    hint.textContent = exploded ? '对手最后一颗棋子被炸掉了' : '已吃光对手棋子'
-  } else if (ended) {
-    phase.textContent = '平局'
-    hint.textContent = !black && !white ? '双方都没有普通棋子了' : '棋盘已满'
-  } else {
+  if (!ended && !stones.includes(0)) finish(0, '棋盘已满')
+  if (!ended) {
     phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
-    const action = eaten ? '本步吃掉 ' + eaten + ' 子' : '场上有 ' + snakes.length + ' 条蛇'
-    const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '五子成蛇！' : ''
-    if (exploded) hint.textContent = '炸弹爆炸！' + (newBomb ? '新炸弹已生成' : '红框内的棋子已清除')
-    else if (newBomb) hint.textContent = '四子成弹！3 回合后爆炸'
-    else hint.textContent = snakes.length ? message + action : '五子连线变蛇，四子围方变炸弹'
+    if (eaten) events.push('吃掉 ' + eaten + ' 子')
+    if (due) events.push(due.type + '炸弹已引爆')
+    if (newBomb) events.push(newBomb.type + '炸弹将在 3 回合后爆炸')
+    const status = snakes.length ? '场上有 ' + snakes.length + ' 条蛇' : '五子连线变蛇，围方、十字或对角成弹'
+    hint.textContent = events.join('，') || status
   }
   draw()
 }
@@ -498,6 +594,7 @@ board.onkeydown = event => {
   }
 }
 document.querySelector('#restart').onclick = reset
+document.querySelector('#again').onclick = reset
 reset()
 </script>
 </html>
