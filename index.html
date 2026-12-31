@@ -90,7 +90,7 @@
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
         <p><b>胜负</b>　你执黑先手，电脑执白。双方都落过子后，没有蛇也没有普通棋子的一方落败。炸弹不算棋子。</p>
         <p><b>成蛇</b>　横、竖或斜着恰好五连变蛇，交叉五连出双蛇。每条新蛇为对方随机补 5 子，周围八格留空。</p>
-        <p><b>追击</b>　每落一子，蛇上下左右走一格，追最近的敌方棋子或短蛇。吃子或咬蛇都只长一格。</p>
+        <p><b>追击</b>　每轮只在你下黑棋时，双方的蛇各走一格。蛇沿上下左右追最近的敌方棋子或短蛇，吃子或咬蛇都只长一格。</p>
         <p><b>咬断</b>　只有长蛇能咬短蛇。咬中蛇身，从咬点到尾巴消失。咬中头或只剩头，蛇就死亡。</p>
         <p><b>炸弹</b>　同色四子围成 2×2 方块炸 4×4。五子在 3×3 内摆成「＋」炸整行整列，摆成「×」炸两条斜线。双蛇优先，其次成弹。</p>
         <p>再落 6 子后引爆。红框内的棋子清空，蛇身从炸点断到尾巴，只剩头就死亡。</p>
@@ -473,7 +473,8 @@ function play(cell) {
   }
   const events = []
   let eaten = 0
-  for (const snake of snakes) {
+  const movingSnakes = turn === 1 ? snakes : []
+  for (const snake of movingSnakes) {
     if (!snake.body.length) continue
     const next = nextStep(snake)
     if (next === null) continue
