@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>五子蛇</title>
+<title>四子蛇</title>
 <style>
   * { box-sizing: border-box }
   body {
@@ -54,11 +54,11 @@
 </style>
 <main>
   <header>
-    <h1><canvas id="logo" width="120" height="84" style="width:60px" aria-hidden="true"></canvas>五子蛇</h1>
+    <h1><canvas id="logo" width="120" height="84" style="width:60px" aria-hidden="true"></canvas>四子蛇</h1>
     <button id="restart">↻ 重新开局</button>
   </header>
   <div class="game">
-    <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子棋盘，方向键选点，回车落子"></canvas>
+    <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="四子蛇棋盘，方向键选点，回车落子"></canvas>
     <aside>
       <section aria-live="polite">
         <h2 id="phase"></h2>
@@ -69,8 +69,8 @@
       <section class="rules">
         <h2>玩法</h2>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p>你执黑先手，电脑自动下白棋。同色棋子横、竖或斜着连续排成一条直线，恰好五颗才会变成蛇。</p>
-        <p>一手连成两条交叉的五子线，就会同时生成两条蛇。</p>
+        <p>你执黑先手，电脑自动下白棋。横、竖或斜着连成恰好四颗同色棋子，就会变成蛇。</p>
+        <p>一手同时完成两条交叉的四连，就能生成两条蛇。</p>
         <p>每落一子，所有蛇都朝最近能到达的对手棋子走一格，只能走上、下、左、右。吃到一子，蛇身长一格。</p>
         <p>蛇会绕开己方棋子和所有蛇身。吃掉对手最后一颗普通棋子时，立即获胜，游戏结束。</p>
       </section>
@@ -81,6 +81,7 @@
 const board = document.querySelector('#board')
 const ctx = board.getContext('2d')
 const size = 15
+const snakeLength = 4
 const step = board.width / (size + 1)
 
 function circle(context, x, y, radius, color) {
@@ -103,7 +104,7 @@ function eyes(context, x, y, scale, angle) {
 }
 
 const logo = document.querySelector('#logo').getContext('2d')
-for (const [x, y] of [[17, 62], [39, 62], [55, 43], [68, 24], [94, 24]]) {
+for (const [x, y] of [[21, 61], [48, 54], [65, 29], [94, 24]]) {
   circle(logo, x, y, 17, '#21ab77')
 }
 eyes(logo, 94, 24, 1, 0)
@@ -176,11 +177,11 @@ function drawSnake(context, points, color, radius) {
 }
 
 const guide = document.querySelector('.guide').getContext('2d')
-for (let i = 0; i < 5; i++) circle(guide, 22 + i * 39, 48, 17, '#20343b')
+for (let i = 0; i < snakeLength; i++) circle(guide, 30 + i * 46, 48, 20, '#20343b')
 guide.font = 'bold 36px sans-serif'
 guide.fillStyle = '#577776'
-guide.fillText('→', 208, 60)
-drawSnake(guide, [[445, 32], [406, 32], [367, 48], [328, 64], [289, 64]], '#16a571', 19)
+guide.fillText('→', 220, 60)
+drawSnake(guide, [[439, 32], [393, 32], [347, 64], [301, 64]], '#16a571', 22)
 
 function point(cell) {
   return [(cell % size + 1) * step, (Math.floor(cell / size) + 1) * step]
@@ -225,8 +226,8 @@ function formSnakes(cell) {
   const bodies = []
   for (const [dx, dy] of directions) {
     const body = line(cell, turn, dx, dy)
-    if (body.length !== 5) continue
-    if (body.indexOf(cell) > 2) body.reverse()
+    if (body.length !== snakeLength) continue
+    if (body.indexOf(cell) > (body.length - 1) / 2) body.reverse()
     bodies.push(body)
     if (bodies.length === 2) break
   }
@@ -300,8 +301,8 @@ function play(cell) {
   } else {
     phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
     const action = eaten ? '本步吃掉 ' + eaten + ' 子' : '场上有 ' + snakes.length + ' 条蛇'
-    const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '五子成蛇！' : ''
-    hint.textContent = snakes.length ? message + action : '连成五子，唤醒你的蛇'
+    const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '四子成蛇！' : ''
+    hint.textContent = snakes.length ? message + action : '连成四子，唤醒你的蛇'
   }
   draw()
 }
@@ -315,8 +316,8 @@ function computerMove() {
     for (const [dx, dy] of directions) {
       for (const color of [2, 1]) {
         const length = line(cell, color, dx, dy).length
-        if (length === 5) score += color === 2 ? 100000 : 10000
-        else if (length < 5) score += (color === 2 ? 3 : 2) * 5 ** (length - 1)
+        if (length === snakeLength) score += color === 2 ? 100000 : 10000
+        else if (length < snakeLength) score += (color === 2 ? 3 : 2) * 5 ** (length - 1)
       }
     }
     const distance = Math.abs(cell % size - 7) + Math.abs(Math.floor(cell / size) - 7)
