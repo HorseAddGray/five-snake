@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五子蛇</title>
+<style>
+  * { box-sizing: border-box }
+  body {
+    margin: 0; min-height: 100svh; display: grid; place-items: center;
+    color: #203c43; background: #e2f1ef;
+    font: 16px/1.65 "Microsoft YaHei", "PingFang SC", sans-serif;
+  }
+  main { width: min(94vw, 960px); padding: 24px 0 }
+  header, h1, .row { display: flex; align-items: center }
+  header, .row { justify-content: space-between }
+  header { margin-bottom: 20px }
+  h1 { margin: 0; font-size: 34px; letter-spacing: 3px; gap: 12px }
+  button {
+    background: #fffefa; color: inherit; border: 1px solid #b8d3ce;
+    border-radius: 12px; font: inherit; font-weight: bold; padding: 8px 18px; cursor: pointer;
+  }
+  button:hover { background: #f3faf7 }
+  .game { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px }
+  #board {
+    width: 100%; aspect-ratio: 1; display: block; cursor: crosshair;
+    border-radius: 22px; box-shadow: 0 6px 0 #bb874a, 0 15px 28px #25474622;
+    touch-action: manipulation;
+  }
+  :focus-visible { outline: 3px solid #197a8a; outline-offset: 4px }
+  aside { display: flex; flex-direction: column; gap: 18px }
+  section { background: #fffefa; border-radius: 20px; padding: 22px 24px }
+  h2 { font-size: 20px; margin: 0 0 10px }
+  p { margin: 0; color: #50676a; font-size: 15px }
+  .row { border-top: 1px solid #e1eae6; padding-top: 12px; margin-top: 14px }
+  .player { display: flex; align-items: center; gap: 10px }
+  .stone { width: 21px; height: 21px; border-radius: 50%; box-shadow: 0 2px 3px #203c4326 }
+  .black { background: radial-gradient(at 30% 25%, #56646b, #15242b) }
+  .white { background: radial-gradient(at 30% 25%, white, #e3e2d8); border: 1px solid #d8d5c6 }
+  .guide { width: 100%; display: block; margin: 12px 0 6px }
+  .rules p + p { margin-top: 10px }
+  .win { color: #09865a }
+  strong { font-size: 24px; font-variant-numeric: tabular-nums }
+  @media (max-width: 760px) {
+    main { max-width: 580px; padding: 12px 0 20px }
+    header { margin-bottom: 12px }
+    h1 { font-size: 26px }
+    .game, aside { display: flex; flex-direction: column; gap: 16px }
+    section { padding: 14px 18px }
+    h2 { font-size: 18px; margin-bottom: 4px }
+    .row { margin-top: 8px; padding-top: 6px }
+    .guide { max-width: 240px }
+    button { font-size: 14px }
+  }
+</style>
+<main>
+  <header>
+    <h1><canvas id="logo" width="120" height="84" style="width:60px" aria-hidden="true"></canvas>五子蛇</h1>
+    <button id="restart">↻ 重新开局</button>
+  </header>
+  <div class="game">
+    <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子棋盘，方向键选点，回车落子"></canvas>
+    <aside>
+      <section aria-live="polite">
+        <h2 id="phase"></h2>
+        <p id="hint"></p>
+        <div class="row"><span class="player"><i class="stone black"></i>黑方棋子</span><strong id="blackCount"></strong></div>
+        <div class="row"><span class="player"><i class="stone white"></i>白方棋子</span><strong id="whiteCount"></strong></div>
+      </section>
+      <section class="rules">
+        <h2>玩法</h2>
+        <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
+        <p>黑白轮流落子。同色棋子横、竖或斜着连续排成一条直线，恰好五颗才会变成蛇。</p>
+        <p>一手连成两条交叉的五子线，就会同时生成两条蛇。</p>
+        <p>每落一子，所有蛇都朝最近能到达的对手棋子走一格，只能走上、下、左、右。吃到一子，蛇身长一格。</p>
+        <p>蛇会绕开己方棋子和所有蛇身。吃掉对手最后一颗普通棋子时，立即获胜，游戏结束。</p>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>
+const board = document.querySelector('#board')
+const ctx = board.getContext('2d')
+const size = 15
+const step = board.width / (size + 1)
+
+function circle(context, x, y, radius, color) {
+  context.beginPath()
+  context.arc(x, y, radius, 0, Math.PI * 2)
+  context.fillStyle = color
+  context.fill()
+}
+
+function eyes(context, x, y, scale, angle) {
+  context.save()
+  context.translate(x, y)
+  context.rotate(angle)
+  context.scale(scale, scale)
+  for (const side of [-1, 1]) {
+    circle(context, 5, side * 7, 6, '#fffefa')
+    circle(context, 7, side * 7, 3.4, '#203c43')
+  }
+  context.restore()
+}
+
+const logo = document.querySelector('#logo').getContext('2d')
+for (const [x, y] of [[17, 62], [39, 62], [55, 43], [68, 24], [94, 24]]) {
+  circle(logo, x, y, 17, '#21ab77')
+}
+eyes(logo, 94, 24, 1, 0)
+
+function drawGrid() {
+  ctx.fillStyle = '#f2c47d'
+  ctx.fillRect(0, 0, board.width, board.height)
+  ctx.strokeStyle = '#946032'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  for (let i = 1; i <= size; i++) {
+    ctx.moveTo(step, i * step)
+    ctx.lineTo(size * step, i * step)
+    ctx.moveTo(i * step, step)
+    ctx.lineTo(i * step, size * step)
+  }
+  ctx.stroke()
+  for (const x of [4, 8, 12]) {
+    for (const y of [4, 8, 12]) circle(ctx, x * step, y * step, 7, '#835526')
+  }
+}
+const directions = [[1, 0], [0, 1], [1, 1], [1, -1]]
+const cells = Array.from({ length: size * size }, (_, i) => i)
+const neighbors = [[1, 0], [-1, 0], [0, 1], [0, -1]]
+const names = ['', '黑方', '白方']
+const phase = document.querySelector('#phase')
+const hint = document.querySelector('#hint')
+let stones, snakes, cursor, turn, ended, last
+
+function offset(cell, dx, dy) {
+  const x = cell % size + dx
+  const y = Math.floor(cell / size) + dy
+  return x < 0 || x >= size || y < 0 || y >= size ? -1 : y * size + x
+}
+
+function line(cell, color, dx, dy) {
+  const result = [cell]
+  for (const sign of [-1, 1]) {
+    let next = offset(cell, sign * dx, sign * dy)
+    while (stones[next] === color) {
+      if (sign < 0) result.unshift(next)
+      else result.push(next)
+      next = offset(next, sign * dx, sign * dy)
+    }
+  }
+  return result
+}
+
+function drawStone(cell, color) {
+  const x = (cell % size + 1) * step
+  const y = (Math.floor(cell / size) + 1) * step
+  const radius = step * 0.43
+  const gradient = ctx.createRadialGradient(x - 12, y - 15, 1, x, y, radius)
+  gradient.addColorStop(0, color === 1 ? '#56636a' : '#ffffff')
+  gradient.addColorStop(1, color === 1 ? '#15242b' : '#e7e6d9')
+  circle(ctx, x, y + 4, radius, '#68462055')
+  circle(ctx, x, y, radius, gradient)
+}
+
+function drawSnake(context, points, color, radius) {
+  const [head, neck] = points
+  context.strokeStyle = color
+  context.lineWidth = radius * 1.65
+  context.beginPath()
+  for (const [x, y] of points) context.lineTo(x, y)
+  context.stroke()
+  for (const [x, y] of points) circle(context, x, y, radius, color)
+  eyes(context, ...head, radius / 18, Math.atan2(head[1] - neck[1], head[0] - neck[0]))
+}
+
+const guide = document.querySelector('.guide').getContext('2d')
+for (let i = 0; i < 5; i++) circle(guide, 22 + i * 39, 48, 17, '#20343b')
+guide.font = 'bold 36px sans-serif'
+guide.fillStyle = '#577776'
+guide.fillText('→', 208, 60)
+drawSnake(guide, [[445, 32], [406, 32], [367, 48], [328, 64], [289, 64]], '#16a571', 19)
+
+function point(cell) {
+  return [(cell % size + 1) * step, (Math.floor(cell / size) + 1) * step]
+}
+
+function draw() {
+  drawGrid()
+  for (const cell of cells) {
+    if (stones[cell] > 0) drawStone(cell, stones[cell])
+  }
+  for (const snake of snakes) {
+    const color = snake.owner === 1 ? '#07855e' : '#4bc88a'
+    drawSnake(ctx, snake.body.map(point), color, step * 0.44)
+    for (const cell of snake.body.slice(1)) {
+      circle(ctx, ...point(cell), 7, snake.owner === 1 ? '#20343b' : '#fffefa')
+    }
+  }
+  if (stones[last] > 0) circle(ctx, ...point(last), 7, '#ed6942')
+  if (!ended && stones[cursor] === 0) {
+    ctx.globalAlpha = 0.5
+    drawStone(cursor, turn)
+    ctx.globalAlpha = 1
+  }
+}
+
+function reset() {
+  stones = Array(cells.length).fill(0)
+  snakes = []
+  cursor = last = -1
+  turn = 1
+  ended = false
+  phase.className = ''
+  phase.textContent = '黑方落子'
+  hint.textContent = '点击棋盘上的交叉点开始'
+  document.querySelector('#blackCount').textContent = 0
+  document.querySelector('#whiteCount').textContent = 0
+  draw()
+}
+
+function formSnakes(cell) {
+  const bodies = []
+  for (const [dx, dy] of directions) {
+    const body = line(cell, turn, dx, dy)
+    if (body.length !== 5) continue
+    if (body.indexOf(cell) > 2) body.reverse()
+    bodies.push(body)
+    if (bodies.length === 2) break
+  }
+  // Both lines must be found before changing the shared stone into a snake segment.
+  for (const body of bodies) {
+    for (const part of body) stones[part] = -turn
+    snakes.push({ owner: turn, body })
+  }
+  return bodies.length
+}
+
+function nextStep(snake) {
+  const head = snake.body[0]
+  const tail = snake.body.at(-1)
+  const freeTail = !snakes.some(other => other !== snake && other.body.includes(tail))
+  const queue = [head]
+  const first = new Map([[head, head]])
+  for (let i = 0; i < queue.length; i++) {
+    const current = queue[i]
+    for (const [dx, dy] of neighbors) {
+      const next = offset(current, dx, dy)
+      if (next < 0 || first.has(next)) continue
+      const step = current === head ? next : first.get(current)
+      if (stones[next] === 3 - snake.owner) return step
+      if (stones[next] !== 0 && !(next === tail && freeTail)) continue
+      first.set(next, step)
+      queue.push(next)
+    }
+  }
+  return null
+}
+
+function play(cell) {
+  if (ended || stones[cell] !== 0) return
+  stones[cell] = turn
+  last = cell
+  const formed = formSnakes(cell)
+  const counts = [0, 0, 0]
+  for (const stone of stones) {
+    if (stone > 0) counts[stone]++
+  }
+  let eaten = 0
+  let winner = 0
+  for (const snake of snakes) {
+    const next = nextStep(snake)
+    if (next === null) continue
+    if (stones[next] === 0 || next === snake.body.at(-1)) {
+      const tail = snake.body.pop()
+      if (!snakes.some(other => other.body.includes(tail))) stones[tail] = 0
+    } else {
+      eaten++
+      counts[3 - snake.owner]--
+      if (counts[3 - snake.owner] === 0) winner = snake.owner
+    }
+    snake.body.unshift(next)
+    stones[next] = -snake.owner
+    if (winner) break
+  }
+  const [, black, white] = counts
+  document.querySelector('#blackCount').textContent = black
+  document.querySelector('#whiteCount').textContent = white
+  turn = 3 - turn
+  ended = winner > 0 || (!black && !white) || !stones.includes(0)
+  phase.className = winner ? 'win' : ''
+  if (winner) {
+    phase.textContent = names[winner] + '获胜！'
+    hint.textContent = '已吃光对手棋子'
+  } else if (ended) {
+    phase.textContent = '平局'
+    hint.textContent = !black && !white ? '双方都没有普通棋子了' : '棋盘已满'
+  } else {
+    phase.textContent = names[turn] + '落子'
+    const action = eaten ? '本步吃掉 ' + eaten + ' 子' : '场上有 ' + snakes.length + ' 条蛇'
+    const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '五子成蛇！' : ''
+    hint.textContent = snakes.length ? message + action : '连成五子，唤醒你的蛇'
+  }
+  draw()
+}
+
+function pointerCell(event) {
+  const rect = board.getBoundingClientRect()
+  const x = Math.round((event.clientX - rect.left) * (size + 1) / rect.width) - 1
+  const y = Math.round((event.clientY - rect.top) * (size + 1) / rect.height) - 1
+  return offset(0, x, y)
+}
+board.onpointermove = event => {
+  const cell = pointerCell(event)
+  if (cell !== cursor) {
+    cursor = cell
+    draw()
+  }
+}
+board.onpointerleave = () => {
+  cursor = -1
+  draw()
+}
+board.onclick = event => play(pointerCell(event))
+board.onkeydown = event => {
+  const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+  if (event.key in arrows) {
+    event.preventDefault()
+    if (cursor < 0) cursor = 112
+    const next = offset(cursor, ...arrows[event.key])
+    if (next >= 0) cursor = next
+    draw()
+  } else if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    play(cursor)
+  }
+}
+document.querySelector('#restart').onclick = reset
+reset()
+</script>
+</html>
