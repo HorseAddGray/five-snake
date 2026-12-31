@@ -88,8 +88,8 @@
       <section class="rules">
         <h2>玩法</h2>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p><b>胜负</b>　你执黑先手，电脑执白。对方最后一条蛇被吃掉或炸死，你就赢了。</p>
-        <p><b>成蛇</b>　横、竖或斜着恰好五连变蛇，交叉五连出双蛇。每条新蛇为己方随机补 5 子，周围八格留空。</p>
+        <p><b>胜负</b>　你执黑先手，电脑执白。双方都落过子后，没有蛇也没有普通棋子的一方落败。炸弹不算棋子。</p>
+        <p><b>成蛇</b>　横、竖或斜着恰好五连变蛇，交叉五连出双蛇。每条新蛇为对方随机补 5 子，周围八格留空。</p>
         <p><b>追击</b>　每落一子，蛇上下左右走一格，追最近的敌方棋子或短蛇。吃子或咬蛇都只长一格。</p>
         <p><b>咬断</b>　只有长蛇能咬短蛇。咬中蛇身，从咬点到尾巴消失。咬中头或只剩头，蛇就死亡。</p>
         <p><b>炸弹</b>　同色四子围成 2×2 方块炸 4×4。五子在 3×3 内摆成「＋」炸整行整列，摆成「×」炸两条斜线。双蛇优先，其次成弹。</p>
@@ -459,6 +459,7 @@ function finish(winner, reason) {
 
 function play(cell) {
   if (ended || stones[cell] !== 0) return
+  const opening = last === -1
   stones[cell] = turn
   last = cell
   const bodies = snakeLines(cell)
@@ -488,40 +489,31 @@ function play(cell) {
         cutSnake(other, hit)
         events.push(names[snake.owner] + (other.body.length ? '咬断了蛇身' : '吃掉了一条蛇'))
       }
-      if (!snakes.some(other => other.owner !== snake.owner && other.body.length)) {
-        finish(snake.owner, names[3 - snake.owner] + '最后一条蛇被吃掉')
-      }
     }
     snake.body.unshift(next)
     stones[next] = -snake.owner
-    if (ended) break
   }
   snakes = snakes.filter(snake => snake.body.length)
   // Each return to the owner's turn completes two moves after the bomb was placed.
-  let due
-  if (!ended) {
-    for (const bomb of bombs) {
-      if (bomb !== newBomb && bomb.owner === turn) bomb.remaining--
-    }
-    due = bombs.find(bomb => bomb.remaining === 0)
-    if (due) {
-      const owners = new Set(snakes.map(s => s.owner))
-      explode(due)
-      for (const snake of snakes) owners.delete(snake.owner)
-      if (owners.size === 2) finish(0, '双方最后一条蛇同时被炸死')
-      if (owners.size === 1) {
-        const [loser] = owners
-        finish(3 - loser, names[loser] + '最后一条蛇被炸死')
-      }
-    }
+  for (const bomb of bombs) {
+    if (bomb !== newBomb && bomb.owner === turn) bomb.remaining--
   }
+  const due = bombs.find(bomb => bomb.remaining === 0)
+  if (due) explode(due)
   if (formed) {
-    const placed = scatterStones(turn, formed * 5)
-    events.unshift((formed === 2 ? '双蛇成形' : '五子成蛇') + '，' + names[turn] + '补 ' + placed + ' 子')
+    const opponent = 3 - turn
+    const placed = scatterStones(opponent, formed * 5)
+    events.unshift((formed === 2 ? '双蛇成形' : '五子成蛇') + '，' + names[opponent] + '补 ' + placed + ' 子')
   }
   updateCounts()
   turn = 3 - turn
-  if (!ended && !stones.includes(0)) finish(0, '棋盘已满')
+  const eliminated = [1, 2].filter(color =>
+    !stones.includes(color) && !snakes.some(snake => snake.owner === color))
+  if (!opening && eliminated.length === 2) finish(0, '双方都没有蛇和棋子了')
+  else if (!opening && eliminated.length === 1) {
+    const [loser] = eliminated
+    finish(3 - loser, names[loser] + '已没有蛇和棋子')
+  } else if (!stones.includes(0)) finish(0, '棋盘已满')
   if (!ended) {
     phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
     if (eaten) events.push('吃掉 ' + eaten + ' 子')
