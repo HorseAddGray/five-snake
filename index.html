@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>四子蛇</title>
+<title>五子蛇</title>
 <style>
   * { box-sizing: border-box }
   body {
@@ -54,11 +54,11 @@
 </style>
 <main>
   <header>
-    <h1><canvas id="logo" width="120" height="84" style="width:60px" aria-hidden="true"></canvas>四子蛇</h1>
+    <h1><canvas id="logo" width="120" height="84" style="width:60px" aria-hidden="true"></canvas>五子蛇</h1>
     <button id="restart">↻ 重新开局</button>
   </header>
   <div class="game">
-    <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="四子蛇棋盘，方向键选点，回车落子"></canvas>
+    <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子蛇棋盘，方向键选点，回车落子"></canvas>
     <aside>
       <section aria-live="polite">
         <h2 id="phase"></h2>
@@ -71,8 +71,8 @@
       <section class="rules">
         <h2>玩法</h2>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p>你执黑先手，电脑自动下白棋。横、竖或斜着连成恰好四颗同色棋子，黑棋变黑蛇，白棋变白蛇。</p>
-        <p>一手同时完成两条交叉的四连，就能生成两条蛇。</p>
+        <p>你执黑先手，电脑自动下白棋。横、竖或斜着连成恰好五颗同色棋子，黑棋变黑蛇，白棋变白蛇。</p>
+        <p>一手同时完成两条交叉的五连，就能生成两条蛇。</p>
         <p>同色四子紧挨着摆成 2×2 正方形会变成炸弹。若同时连成直线，优先成弹。</p>
         <p>炸弹上的数字是剩余回合。双方各下一手算一回合，成弹后再落 6 子，蛇移动后引爆，清除红框内 4×4 范围的双方棋子。</p>
         <p>从第一节被炸中的蛇身起，直到蛇尾都会消失。蛇至少要剩下两格（蛇头和一节蛇身）才能存活，只剩蛇头就会死亡。</p>
@@ -86,7 +86,7 @@
 const board = document.querySelector('#board')
 const ctx = board.getContext('2d')
 const size = 15
-const snakeLength = 4
+const snakeLength = 5
 const step = board.width / (size + 1)
 
 function circle(context, x, y, radius, color) {
@@ -192,11 +192,11 @@ function drawSnake(context, points, owner, radius) {
 }
 
 const guide = document.querySelector('.guide').getContext('2d')
-for (let i = 0; i < snakeLength; i++) circle(guide, 30 + i * 46, 48, 20, '#20343b')
+for (let i = 0; i < snakeLength; i++) circle(guide, 24 + i * 40, 48, 17, '#20343b')
 guide.font = 'bold 36px sans-serif'
 guide.fillStyle = '#577776'
 guide.fillText('→', 220, 60)
-drawSnake(guide, [[439, 48], [301, 48]], 1, 22)
+drawSnake(guide, [[456, 48], [296, 48]], 1, 19)
 
 function point(cell) {
   return [(cell % size + 1) * step, (Math.floor(cell / size) + 1) * step]
@@ -429,10 +429,10 @@ function play(cell) {
   } else {
     phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
     const action = eaten ? '本步吃掉 ' + eaten + ' 子' : '场上有 ' + snakes.length + ' 条蛇'
-    const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '四子成蛇！' : ''
+    const message = formed === 2 ? '双蛇成形！' : formed === 1 ? '五子成蛇！' : ''
     if (exploded) hint.textContent = '炸弹爆炸！' + (newBomb ? '新炸弹已生成' : '红框内的棋子已清除')
     else if (newBomb) hint.textContent = '四子成弹！3 回合后爆炸'
-    else hint.textContent = snakes.length ? message + action : '四子成线变蛇，围成方块变炸弹'
+    else hint.textContent = snakes.length ? message + action : '五子连线变蛇，四子围方变炸弹'
   }
   draw()
 }
