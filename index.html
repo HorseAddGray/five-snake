@@ -112,7 +112,7 @@
           <p><b class="token">分</b>分裂　蛇身下次被咬或炸中时，保留两段各至少两格的蛇。太短的部分无法存活。</p>
           <p><b class="token">爆</b>布雷　本局此后每次己方成蛇，给对方的补子都变成小十字炸弹。</p>
           <p><b class="token">盾</b>护盾　抵挡一次撕咬、爆炸或火象伤害。</p>
-          <p>小十字炸弹倒计时 5 回合，只炸上下左右相邻的四格。</p>
+          <p>小十字炸弹倒计时 5 回合，只炸上下左右相邻的四格。双方的蛇都能吃掉它来拆弹，每拆一枚长一格。</p>
         </details>
         <details>
         <summary>成蛇、追击与胜负</summary>
@@ -212,6 +212,7 @@ const hint = document.querySelector('#hint')
 const result = document.querySelector('#result')
 const bombCell = -3
 const buffCell = -4
+const mineCell = -5
 const buffNames = { '×2': '翻倍', '分': '分裂', '爆': '布雷', '盾': '护盾' }
 const buffTypes = Object.keys(buffNames)
 let stones, snakes, bombs, cursor, turn, ended, last
@@ -423,7 +424,7 @@ function placeBuff(cell, owner, type) {
 
 function placeMine(cell, owner) {
   const area = new Set(neighbors.map(([dx, dy]) => offset(cell, dx, dy)).filter(c => c >= 0))
-  stones[cell] = bombCell
+  stones[cell] = mineCell
   bombs.push({ type: '小十字', center: cell, parts: [cell], area, owner, remaining: 5 })
 }
 
@@ -620,7 +621,7 @@ function nextStep(snake, throughSelf = false) {
       const next = offset(current, dx, dy)
       if (next < 0 || first.has(next)) continue
       const step = current === head ? next : first.get(current)
-      if (stones[next] === 3 - snake.owner) return step
+      if (stones[next] === 3 - snake.owner || stones[next] === mineCell) return step
       if (stones[next] === buffCell && buffs.get(next).owner !== snake.owner) return step
       if (stones[next] === -(3 - snake.owner)) {
         const targets = snakes.filter(other => other.body.includes(next))
@@ -648,6 +649,9 @@ function moveOneStep(snake, events) {
   if (stones[next] === 0 || buff) {
     const tail = snake.body.pop()
     if (!snakes.some(other => other.body.includes(tail))) stones[tail] = 0
+  } else if (stones[next] === mineCell) {
+    bombs = bombs.filter(bomb => bomb.center !== next)
+    events.push(names[snake.owner] + '拆除小十字炸弹')
   } else if (stones[next] > 0) {
     events.push(names[snake.owner] + '吃一子')
   } else {
@@ -722,7 +726,7 @@ function play(cell) {
     }
   }
   for (const snake of snakes.filter(s => s.owner === turn)) moveSnake(snake, events)
-  tickBombs(activeBombs, events)
+  tickBombs(activeBombs.filter(bomb => bombs.includes(bomb)), events)
   snakes = snakes.filter(snake => snake.body.length)
   if (formed) {
     const opponent = 3 - turn
