@@ -112,7 +112,8 @@
           <p><b class="token">分</b>分裂　蛇身下次被咬或炸中时，保留两段各至少两格的蛇。太短的部分无法存活。</p>
           <p><b class="token">爆</b>布雷　本局此后每次己方成蛇，给对方的补子都变成小十字炸弹。</p>
           <p><b class="token">盾</b>护盾　抵挡一次撕咬、爆炸或火象伤害。</p>
-          <p>小十字炸弹倒计时 5 回合，只炸上下左右相邻的四格。双方的蛇都能吃掉它来拆弹，每拆一枚长一格。</p>
+          <p>小十字炸弹在 5 回合后炸掉上下左右相邻四格的棋子，中心恢复为普通棋子。手中落下的炸弹恢复为己方棋子，布雷生成的恢复为对方棋子。</p>
+          <p>双方的蛇都能吃掉小十字炸弹来拆弹。每拆一枚长一格，中心由蛇头占据。</p>
         </details>
         <details>
         <summary>成蛇、追击与胜负</summary>
@@ -422,10 +423,10 @@ function placeBuff(cell, owner, type) {
   buffs.set(cell, { owner, type })
 }
 
-function placeMine(cell, owner) {
+function placeMine(cell, owner, stoneColor = owner) {
   const area = new Set(neighbors.map(([dx, dy]) => offset(cell, dx, dy)).filter(c => c >= 0))
   stones[cell] = mineCell
-  bombs.push({ type: '小十字', center: cell, parts: [cell], area, owner, remaining: 5 })
+  bombs.push({ type: '小十字', center: cell, parts: [cell], area, owner, stoneColor, remaining: 5 })
 }
 
 function scatterStones(color, count, asMines) {
@@ -446,7 +447,7 @@ function scatterStones(color, count, asMines) {
   }
   choose(candidates, [])
   for (const cell of best) {
-    if (asMines) placeMine(cell, turn)
+    if (asMines) placeMine(cell, turn, color)
     else stones[cell] = color
   }
   return best.length
@@ -530,6 +531,10 @@ function tickBombs(activeBombs, events) {
   if (!due.length) return
   for (const bomb of due) explode(bomb, events)
   for (const bomb of due) {
+    if (bomb.type === '小十字') {
+      stones[bomb.center] = bomb.stoneColor
+      entered[bomb.stoneColor] = true
+    }
     if (bomb.type === '十字' || bomb.type === '对角') placeBuff(bomb.center, 0, randomBuff())
   }
   events.push(due.length === 1 ? due[0].type + '炸弹引爆' : due.length + ' 枚炸弹引爆')
