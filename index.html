@@ -22,6 +22,23 @@
   button:hover { background: #f3faf7 }
   .game { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 24px }
   .playfield { align-self: start; width: 100% }
+  .scoreboard {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px 20px; align-items: center;
+    background: #183d43; color: #fffefa; border-radius: 18px; padding: 12px 22px 10px;
+    margin-bottom: 15px; font-variant-numeric: tabular-nums;
+  }
+  .scoreboard .player { justify-content: space-between; font-weight: bold; gap: 6px }
+  .scoreboard .black { border: 1px solid #90a9b1 }
+  .scoreboard strong { font-size: 30px; line-height: 1.2 }
+  .scoreboard .player span { flex: 1 }
+  .scoreboard .opponent { flex-direction: row-reverse; text-align: right }
+  .track { background: #ffffff26; border-radius: 8px; margin-top: 6px; overflow: hidden }
+  .track i { display: block; height: 7px; background: #79e5cf }
+  #whiteBar { background: #ffbd87; margin-left: auto }
+  .target { text-align: center; font-size: 14px; color: #c5e4df }
+  .target b { display: block; font-size: 17px; color: #ffe2a1 }
+  .points { grid-column: 1 / -1; text-align: center; font-size: 14px; color: #d2e8e6 }
+  .points b { color: #ffe2a1; margin-left: 3px }
   .surface { position: relative }
   .last-moves { display: flex; justify-content: space-evenly; gap: 8px; margin-top: 18px; font-size: 14px }
   .last-moves span { display: inline-flex; align-items: center; gap: 7px }
@@ -37,12 +54,13 @@
   }
   @media (max-width: 480px) { .mark { border-width: 2px } }
   #result {
-    position: absolute; inset: 0; background: #0e242cb3; border-radius: 22px;
+    position: absolute; inset: 0; background: #0e242cd9; border-radius: 22px;
     text-align: center; color: white; padding: 12px;
   }
   #result:not([hidden]) { display: grid; place-content: center; justify-items: center; gap: 12px }
   #result h2 { font-size: clamp(30px, 6vw, 54px); line-height: 1.2; margin: 0 }
-  #result p { color: #fffefa; font-size: 16px }
+  #result p { color: #fffefa; font-size: 16px; white-space: pre-line }
+  #finalScore { color: #ffe2a1; font-size: clamp(24px, 5vw, 40px); line-height: 1.2 }
   #again { margin-top: 10px; color: #203c43; background: #ffda8e; border: none }
   #board {
     width: 100%; aspect-ratio: 1; display: block; cursor: crosshair;
@@ -81,6 +99,12 @@
     main { max-width: 580px; padding: 12px 0 20px }
     header { margin-bottom: 12px }
     h1 { font-size: 26px }
+    .scoreboard { gap: 6px 12px; padding: 10px 14px 8px; margin-bottom: 12px; font-size: 14px }
+    .scoreboard strong { font-size: 24px }
+    .scoreboard .stone { width: 16px; height: 16px }
+    .target, .points, #result p { font-size: 13px }
+    .target b { font-size: 15px }
+    #result:not([hidden]) { gap: 6px }
     .game, aside { display: flex; flex-direction: column; gap: 16px }
     section { padding: 14px 18px }
     h2 { font-size: 18px; margin-bottom: 4px }
@@ -96,6 +120,18 @@
   </header>
   <div class="game">
     <div class="playfield">
+      <div class="scoreboard" aria-live="polite">
+        <div>
+          <div class="player"><i class="stone black"></i><span>你</span><strong id="blackScore">0</strong></div>
+          <div class="track"><i id="blackBar"></i></div>
+        </div>
+        <div class="target"><b>先得 15 分</b><span id="round"></span></div>
+        <div>
+          <div class="player opponent"><i class="stone white"></i><span>电脑</span><strong id="whiteScore">0</strong></div>
+          <div class="track"><i id="whiteBar"></i></div>
+        </div>
+        <div class="points">成蛇<b>+3</b>　 吃子<b>+1</b>　 咬蛇<b>+2</b></div>
+      </div>
       <div class="surface">
         <canvas id="board" width="1200" height="1200" tabindex="0" aria-label="五子蛇棋盘，方向键选点，回车落子"></canvas>
         <i class="mark mine" hidden></i>
@@ -103,6 +139,7 @@
         <div id="result" role="status" hidden>
           <b>游戏结束</b>
           <h2 id="outcome"></h2>
+          <strong id="finalScore"></strong>
           <p id="reason"></p>
           <button id="again">再来一局</button>
         </div>
@@ -120,9 +157,9 @@
           <div><div id="pieceName"></div><div id="effect"></div></div>
         </div>
         <p id="hint"></p>
-        <div class="row"><span class="player"><i class="stone black"></i>你 · 黑棋</span><strong id="blackCount"></strong></div>
+        <div class="row"><span class="player"><i class="stone black"></i>你 · 黑棋</span><span><strong id="blackCount"></strong> 子</span></div>
         <p id="blackLengths"></p>
-        <div class="row"><span class="player"><i class="stone white"></i>电脑 · 白棋</span><strong id="whiteCount"></strong></div>
+        <div class="row"><span class="player"><i class="stone white"></i>电脑 · 白棋</span><span><strong id="whiteCount"></strong> 子</span></div>
         <p id="whiteLengths"></p>
         <div class="zones">
           <span style="background:#ffd5bb">火 · 缩短一格</span>
@@ -132,7 +169,9 @@
         </div>
       </section>
       <section class="rules">
-        <h2>玩法</h2>
+        <h2>积分赛玩法</h2>
+        <p>你执黑先手。五子连线成蛇，金色星标提示本手能成蛇的落点。先到 15 分就赢。满 60 回合或棋盘下满时，分高者胜，同分平局。</p>
+        <p>每条新蛇得 3 分，交叉双蛇得 6 分。吃对方一子得 1 分，成功咬蛇一次得 2 分。爆炸、拆弹、分裂和拾取道具不计分。</p>
         <p>每次己方落子，蛇按起点行动。中线、火象和水象走两步，风象走四步，土象先停一轮再走两步。火、水每次行动只改变一次长度。</p>
         <details>
           <summary>道具与特殊棋</summary>
@@ -147,11 +186,11 @@
           <p>双方的蛇都能吃掉小十字炸弹来拆弹。每拆一枚长一格，中心由蛇头占据。</p>
         </details>
         <details>
-        <summary>成蛇、追击与胜负</summary>
+        <summary>成蛇与追击</summary>
         <canvas class="guide" width="480" height="96" aria-hidden="true"></canvas>
-        <p><b>胜负</b>　你执黑先手，电脑执白。双方都有过棋子后，没有蛇也没有棋子的一方落败。炸弹不算棋子。</p>
         <p><b>成蛇</b>　横、竖或斜着恰好五连变蛇，交叉五连出双蛇。每条新蛇为对方随机补 5 子，周围八格留空。</p>
-        <p><b>回合</b>　你下黑棋时黑蛇行动，电脑下白棋时白蛇行动。</p>
+        <p><b>回合</b>　你下黑棋时黑蛇行动，电脑下白棋时白蛇行动。黑白各下一手算一回合。每手结束结算得分，场上无子也能继续下。</p>
+        <p><b>道具棋</b>　吃掉对方的道具棋也得 1 分。只剩道具时，吃掉不得分。攻击被护盾挡住也不得分。</p>
         <p><b>追击</b>　蛇向最近的食物、道具或敌方短蛇移动。吃子或咬蛇长一格。蛇会绕路，追击时被自己的身体围死就死亡。</p>
         <p><b>咬断</b>　只有长蛇能咬短蛇。咬中蛇身，从咬点到尾巴消失。咬中头或只剩头，蛇就死亡。</p>
         </details>
@@ -169,6 +208,8 @@ const board = document.querySelector('#board')
 const ctx = board.getContext('2d')
 const size = 15
 const snakeLength = 5
+const targetScore = 15
+const roundLimit = 60
 const step = board.width / (size + 1)
 const middle = Math.floor(size / 2)
 const zones = [
@@ -257,7 +298,7 @@ const handEffects = {
 const markers = [null, document.querySelector('.mark.mine'), document.querySelector('.mark.theirs')]
 const moveLabels = [null, document.querySelector('#blackMove'), document.querySelector('#whiteMove')]
 let stones, snakes, bombs, cursor, turn, ended
-let buffs, hands, moves, mined, entered, roundEvents
+let buffs, hands, moves, mined, tally, roundEvents, winningCells
 let computerTimer
 let blastTimer, blasts
 
@@ -468,7 +509,15 @@ function draw() {
   }
   for (const bomb of bombs) drawBomb(bomb)
   for (const [cell, buff] of buffs) drawBuff(cell, buff)
-  if (!ended && turn === 1 && stones[cursor] === 0) {
+  for (const cell of winningCells) {
+    const [x, y] = point(cell)
+    circle(ctx, x, y, step * .36, '#714006')
+    circle(ctx, x, y, step * .31, '#ffdf64')
+    ctx.fillStyle = '#593507'
+    ctx.font = 'bold 36px sans-serif'
+    ctx.fillText('★', x, y + 2)
+  }
+  if (!ended && turn === 1 && stones[cursor] === 0 && !winningCells.includes(cursor)) {
     ctx.globalAlpha = hands[turn] ? .82 : .5
     if (hands[turn] === '小十字') {
       drawBlastArea({ area: mineArea(cursor) }, false)
@@ -479,7 +528,14 @@ function draw() {
   }
 }
 
+function score(owner) {
+  const { formed, eaten, bites } = tally[owner]
+  return formed * 3 + eaten + bites * 2
+}
+
 function updateCounts() {
+  const round = ended ? moves[1] : moves[2] + 1
+  document.querySelector('#round').textContent = '回合 ' + round + ' / ' + roundLimit
   const hand = hands[1]
   const panel = document.querySelector('#hand')
   panel.hidden = ended
@@ -495,6 +551,9 @@ function updateCounts() {
   else circle(icon, 0, 0, 38, '#152231')
   icon.restore()
   for (const owner of [1, 2]) {
+    const id = owner === 1 ? '#black' : '#white'
+    document.querySelector(id + 'Score').textContent = score(owner)
+    document.querySelector(id + 'Bar').style.width = Math.min(100, score(owner) / targetScore * 100) + '%'
     const count = stones.filter(s => s === owner).length
     document.querySelector(owner === 1 ? '#blackCount' : '#whiteCount').textContent = count
     const lengths = snakes.filter(s => s.owner === owner).map(s => {
@@ -572,7 +631,8 @@ function reset() {
   moves = [0, 0, 0]
   hands = [null, nextHand(1), nextHand(2)]
   mined = [false, false, false]
-  entered = [false, false, false]
+  tally = moves.map(() => ({ formed: 0, eaten: 0, bites: 0 }))
+  winningCells = []
   roundEvents = []
   cursor = -1
   for (const owner of [1, 2]) {
@@ -584,7 +644,7 @@ function reset() {
   result.hidden = true
   phase.className = ''
   phase.textContent = '轮到你下黑棋'
-  hint.textContent = '点击棋盘上的交叉点开始'
+  hint.textContent = '横、竖或斜着连成五子，召唤第一条蛇。'
   updateCounts()
   draw()
 }
@@ -595,13 +655,13 @@ const bombPatterns = [
   { type: '方形', shape: [[0, 0], [1, 0], [0, 1], [1, 1]] }
 ]
 
-function formBomb(cell) {
+function bombAt(cell) {
   for (const { type, shape } of bombPatterns) {
     for (const [dx, dy] of shape) {
       const center = offset(cell, -dx, -dy)
       if (center < 0) continue
       const parts = shape.map(([x, y]) => offset(center, x, y))
-      if (!parts.every(part => stones[part] === turn)) continue
+      if (!parts.every(part => part === cell || stones[part] === turn)) continue
       const area = new Set(cells.filter(target => {
         const x = target % size - center % size
         const y = Math.floor(target / size) - Math.floor(center / size)
@@ -609,10 +669,7 @@ function formBomb(cell) {
         if (type === '对角') return Math.abs(x) === Math.abs(y)
         return x >= -1 && x <= 2 && y >= -1 && y <= 2
       }))
-      const bomb = { type, center, parts, area, owner: turn, remaining: 3 }
-      for (const part of parts) stones[part] = bombCell
-      bombs.push(bomb)
-      return bomb
+      return { type, center, parts, area, owner: turn, remaining: 3 }
     }
   }
   return null
@@ -645,7 +702,6 @@ function tickBombs(activeBombs, events) {
   for (const bomb of due) {
     if (bomb.type === '小十字') {
       stones[bomb.center] = bomb.stoneColor
-      entered[bomb.stoneColor] = true
     }
     if ((bomb.type === '十字' || bomb.type === '对角') && !buffs.has(bomb.center)) {
       placeBuff(bomb.center, 0, randomBuff())
@@ -730,6 +786,12 @@ function snakeLines(cell) {
   return bodies
 }
 
+function canFormSnake(cell) {
+  if (stones[cell] !== 0) return false
+  const count = snakeLines(cell).length
+  return count === 2 || (count === 1 && !bombAt(cell))
+}
+
 function nextStep(snake, throughSelf = false) {
   const head = snake.body[0]
   const queue = [head]
@@ -765,17 +827,21 @@ function moveOneStep(snake, events) {
     return false
   }
   const buff = stones[next] === buffCell || stones[next] > 0 ? buffs.get(next) : null
+  if (stones[next] === 3 - snake.owner) {
+    tally[snake.owner].eaten++
+    events.push(names[snake.owner] + '吃子 +1')
+  }
   if (stones[next] === 0 || buff) {
     const tail = snake.body.pop()
     if (!snakes.some(other => other.body.includes(tail))) releaseCell(tail)
   } else if (stones[next] === mineCell) {
     bombs = bombs.filter(bomb => bomb.center !== next)
     events.push(names[snake.owner] + '拆除小十字炸弹')
-  } else if (stones[next] > 0) {
-    events.push(names[snake.owner] + '吃一子')
-  } else {
+  } else if (stones[next] < 0) {
     const victims = snakes.filter(other => other.body.includes(next))
     if (victims.some(other => absorbDamage(other, events))) return false
+    tally[snake.owner].bites++
+    events.push(names[snake.owner] + '咬蛇 +2')
     for (const other of victims) damageSnake(other, other.body.indexOf(next), events)
   }
   snake.body.unshift(next)
@@ -803,13 +869,19 @@ function moveSnake(snake, events) {
   }
 }
 
-function finish(winner, reason) {
+function finish(reason) {
   ended = true
+  const winner = score(1) === score(2) ? 0 : score(1) > score(2) ? 1 : 2
   phase.className = winner ? 'win' : ''
   phase.textContent = winner ? names[winner] + '获胜！' : '平局'
   hint.textContent = reason
   document.querySelector('#outcome').textContent = ['平局', '你赢了！', '电脑获胜'][winner]
-  document.querySelector('#reason').textContent = reason
+  document.querySelector('#finalScore').textContent = score(1) + ' ∶ ' + score(2)
+  const details = [1, 2].map(owner => {
+    const { formed, eaten, bites } = tally[owner]
+    return names[owner] + '　成蛇 ' + formed + ' · 吃子 ' + eaten + ' · 咬蛇 ' + bites
+  })
+  document.querySelector('#reason').textContent = [reason, ...details].join('\n')
   result.hidden = false
   document.querySelector('#again').focus({ preventScroll: true })
 }
@@ -829,16 +901,19 @@ function play(cell) {
     placeMine(cell, turn)
     events.push(names[turn] + '放置小十字炸弹')
   } else {
-    entered[turn] = true
     if (hand) {
       placeBuff(cell, turn, hand)
       events.push(names[turn] + '放置' + buffNames[hand] + '棋')
     } else stones[cell] = turn
     const bodies = snakeLines(cell)
-    const bomb = bodies.length === 2 ? null : formBomb(cell)
-    if (bomb) events.push(bomb.type + '炸弹 · 3 回合')
-    else {
+    const bomb = bodies.length === 2 ? null : bombAt(cell)
+    if (bomb) {
+      for (const part of bomb.parts) stones[part] = bombCell
+      bombs.push(bomb)
+      events.push(bomb.type + '炸弹 · 3 回合')
+    } else {
       formed = bodies.length
+      tally[turn].formed += formed
       for (const body of bodies) {
         for (const part of body) stones[part] = -turn
         snakes.push({ owner: turn, body })
@@ -852,19 +927,16 @@ function play(cell) {
     const opponent = 3 - turn
     const placed = scatterStones(opponent, formed * 5, asMines)
     const bonus = asMines ? '布下 ' + placed + ' 枚小炸弹' : names[opponent] + '补 ' + placed + ' 子'
-    events.unshift((formed === 2 ? '双蛇成形' : '五子成蛇') + '，' + bonus)
+    events.unshift(names[turn] + (formed === 2 ? '双蛇成形 +6' : '五子成蛇 +3') + '，' + bonus)
   }
+  if (score(turn) >= targetScore) finish(names[turn] + '率先达到 ' + targetScore + ' 分')
+  else if (moves[2] === roundLimit) finish('已完成 ' + roundLimit + ' 回合，按总分结算')
+  else if (!stones.includes(0)) finish('棋盘已满，按总分结算')
   turn = 3 - turn
-  const eliminated = [1, 2].filter(color =>
-    entered[color] && !stones.includes(color) && !snakes.some(snake => snake.owner === color))
-  if (eliminated.length === 2) finish(0, '双方都没有蛇和棋子了')
-  else if (eliminated.length === 1) {
-    const [loser] = eliminated
-    finish(3 - loser, names[loser] + '已没有蛇和棋子')
-  } else if (!stones.includes(0)) finish(0, '棋盘已满')
+  winningCells = !ended && turn === 1 && hands[1] !== '小十字' ? cells.filter(canFormSnake) : []
   updateCounts()
   if (!ended) {
-    phase.textContent = turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
+    phase.textContent = winningCells.length ? '★ 落在星标处即可成蛇' : turn === 1 ? '轮到你下黑棋' : '电脑正在下白棋…'
     const status = snakes.length ? '场上有 ' + snakes.length + ' 条蛇' : '五子连线变蛇，围方、十字或对角成弹'
     roundEvents.push(...events)
     hint.textContent = roundEvents.join('，') || status
@@ -882,7 +954,7 @@ function computerMove() {
       for (const color of [2, 1]) {
         const length = line(cell, color, dx, dy).length
         if (length === snakeLength) score += color === 2 ? 100000 : 10000
-        else if (length < snakeLength) score += (color === 2 ? 3 : 2) * 5 ** (length - 1)
+        else if (length < snakeLength) score += (color === 2 ? 3 : .5) * 5 ** (length - 1)
       }
     }
     const distance = Math.abs(cell % size - 7) + Math.abs(Math.floor(cell / size) - 7)
